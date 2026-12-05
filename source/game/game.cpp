@@ -1,5 +1,6 @@
 #include "game/game.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -32,11 +33,34 @@ constexpr float kFittingTurn = 0.9f;
 constexpr float kFittingDistance = 3.1f;
 // The menu's fitting room stands further back and moves the character to the left third of the screen, clear of the panel on the right.
 constexpr float kRoomDistance = 3.4f;
-constexpr float kRoomShift = 0.95f;
+constexpr float kRoomShift = Game::kRoomShiftAside;
+constexpr float kShiftRate = 5.0f;
+// The reference aspect the fitting room's shift was drawn for; a narrower screen has less width to shift into.
+constexpr float kRoomAspect = 16.0f / 9.0f;
+// Where the first-person eye sits relative to the head joint, in the character's own space (one unit tall): just ahead of the face
+// and a little up, so the head's own mesh stays behind the near plane.
+constexpr Vec3 kEyeOffset{0.0f, 0.045f, 0.075f};
+constexpr Vec3 kFallbackHead{0.0f, 0.90f, 0.0f};
+constexpr float kFittingFov = 0.80f;
+constexpr float kFittingNear = 0.1f;
 constexpr float kFittingNearest = 0.8f;
 constexpr float kFittingFarthest = 5.0f;
 
 Vec3 focus_of(const Mat4& placement) { return {placement.m[12], placement.m[13] + kFittingFocusHeight, placement.m[14]}; }
+
+Vec3 transform_point(const Mat4& m, const Vec3& p) {
+    return {m.m[0] * p.x + m.m[4] * p.y + m.m[8] * p.z + m.m[12], m.m[1] * p.x + m.m[5] * p.y + m.m[9] * p.z + m.m[13],
+            m.m[2] * p.x + m.m[6] * p.y + m.m[10] * p.z + m.m[14]};
+}
+
+// Pads and the pointer both play the same side: the pointer's gesture is added to port 0's pad.
+void merge(PadState& pad, const PadState& gesture) {
+    pad.action = pad.action || gesture.action;
+    pad.dpad_up = pad.dpad_up || gesture.dpad_up;
+    pad.dpad_down = pad.dpad_down || gesture.dpad_down;
+    pad.dpad_left = pad.dpad_left || gesture.dpad_left;
+    pad.dpad_right = pad.dpad_right || gesture.dpad_right;
+}
 
 }
 
@@ -49,13 +73,24 @@ Game::Game(Match match, Skeleton skeleton, Lineup lineup)
       animators_{Animator{Side::Home, match_.court()}, Animator{Side::Away, match_.court()}} {
     scene_.sun = Vec3{0.35f, 0.85f, 0.40f}.normalized();
     scene_.sky = {0.60f, 0.74f, 0.86f};
-    scene_.camera.fov_y = 0.80f;
-    scene_.camera.near_plane = 0.1f;
+    scene_.camera.fov_y = camera_.fov();
+    scene_.camera.near_plane = camera_.near_plane();
     scene_.camera.far_plane = 40.0f;
     scene_.props.reserve(12);
     fitting_camera_.allow_distance(kFittingNearest, kFittingFarthest);
     apply_lineup();
     compose();
+}
+
+void Game::set_aspect(float aspect) {
+    camera_.set_aspect(aspect);
+    gesture_.set_aspect(camera_.aspect());
+}
+
+Vec3 Game::eye() const {
+    const Animator& home = animators_[index_of(Side::Home)];
+    const Vec3 head = rig_ ? home.pose().head : kFallbackHead;
+    return transform_point(home.placement(), head + kEyeOffset);
 }
 
 void Game::apply_lineup() {
@@ -103,7 +138,7 @@ void Game::fit(Side side) {
 
 void Game::frame(Side side, float distance, float shift) {
     fitting_ = true;
-    fitting_shift_ = shift;
+    fitting_shift_ = fitting_shift_goal_ = shift;
     tuning_.side = side;
     const Mat4 placement = animators_[index_of(side)].placement();
     fitting_focus_.snap(focus_of(placement));
@@ -167,7 +202,7 @@ void Game::drive(const Input& input, float dt) {
         if (!strokes(pad)) release_first_[i] = false;
         const bool live = !release_first_[i];
         const Pad played{pad.action && live, direction_of(pad), pad.stick_x, pad.stick_y, pad.strong && live, pad.light && live, pad.block && live, pad.jump && live, pad.malice};
-        const Command command = controllers_[i].update(played, rally_.window(side), dt);
+        const Command command = controllers_[i].update(played, rally_.window(side), dt, rally_.meeting().time);
         if (command.jump) rally_.jump(side);
         if (command.commit) rally_.commit(side, command.chord, command.charge);
         rally_.set_charge(side, command.charging, command.charge, command.charge_chord, command.restless);
@@ -199,7 +234,10 @@ void Game::animate(float dt) {
 void Game::update(const Input& input, float dt) {
     const bool playing = flow_ == Flow::Playing;
     if (playing && lineup_.spectating()) tune(input, dt);
-    if (playing) drive(input, dt);
+    Input played = input;
+    if (playing && lineup_.human(Side::Home)) merge(played.pads[0], gesture_.update(input.pointer, dt));
+    else gesture_.reset();
+    if (playing) drive(played, dt);
     previous_ = input;
 
     for (Side side : kSides) animators_[index_of(side)].wear_skirt(match_.player(side).appearance.skirt);
@@ -211,15 +249,18 @@ void Game::update(const Input& input, float dt) {
         const float pad_y = static_cast<float>(pad.dpad_up) - static_cast<float>(pad.dpad_down);
         steer.orbit = base::clamp(input.orbit + pad.stick_x + pad_x, -1.0f, 1.0f);
         steer.tilt = base::clamp(input.tilt + pad.stick_y + pad_y, -1.0f, 1.0f);
+        if ((steer.orbit != 0.0f || steer.tilt != 0.0f) && camera_.style() != CameraStyle::Free) camera_.set_style(CameraStyle::Free);
     }
     if (fitting_) {
         fitting_camera_.steer(steer.orbit, steer.tilt, steer.zoom, dt);
         const Vec3 followed = fitting_focus_.update(focus_of(animators_[index_of(tuning_.side)].placement()), kFittingFocusStiffness, dt);
         const float yaw = fitting_camera_.yaw();
-        fitting_camera_.aim(followed + Vec3{std::cos(yaw), 0.0f, -std::sin(yaw)} * fitting_shift_);
+        fitting_shift_ += (fitting_shift_goal_ - fitting_shift_) * (1.0f - std::exp(-kShiftRate * dt));
+        const float shift = fitting_shift_ * std::min(1.0f, camera_.aspect() / kRoomAspect);
+        fitting_camera_.aim(followed + Vec3{std::cos(yaw), 0.0f, -std::sin(yaw)} * shift);
         steer = {};
     }
-    camera_.update(steer, rally_.ball().position, dt);
+    camera_.update(steer, {rally_.ball().position, eye()}, dt);
 
     if (flow_ != Flow::Paused) advance(dt);
     else if (fitting_) animate(dt);
@@ -228,6 +269,8 @@ void Game::update(const Input& input, float dt) {
 
 void Game::compose() {
     scene_.camera.view = fitting_ ? fitting_camera_.view() : camera_.view();
+    scene_.camera.fov_y = fitting_ ? kFittingFov : camera_.fov();
+    scene_.camera.near_plane = fitting_ ? kFittingNear : camera_.near_plane();
     scene_.props.clear();
     scene_.props.push_back({ModelId::Floor, Mat4::identity(), std::nullopt});
     scene_.props.push_back({ModelId::Table, Mat4::identity(), std::nullopt});

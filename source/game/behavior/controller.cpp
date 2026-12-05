@@ -2,12 +2,15 @@
 
 #include <algorithm>
 
+#include "game/rally.hpp"
+
 namespace pingping::game {
 
 namespace {
 
 constexpr float kRecentDirection = 0.15f;
 constexpr float kLeanRate = 2.5f;
+constexpr float kSlack = 1.0f / 60.0f;
 
 float approach(float value, float target, float rate, float dt) {
     const float step = rate * dt;
@@ -39,7 +42,16 @@ void Controller::forget() {
 
 Dir Controller::direction_at_press(Dir held) const { return held != Dir::None ? held : recent_age_ <= kRecentDirection ? recent_ : Dir::None; }
 
-Command Controller::update(Pad pad, Window window, float dt) {
+Chord Controller::chord_of(int count) const { return malice_ ? killer() : taps(static_cast<std::uint8_t>(std::clamp(count, 1, 3)), dir_); }
+
+// A third tap is the last there is. Otherwise the stroke waits only while another tap could still arrive and be swung in time.
+bool Controller::hurried(int count, float contact) const {
+    if (count >= 3) return true;
+    const float next_tap = contact - std::max(0.0f, kRetap - since_press_);
+    return next_tap <= latest_commit(kMoves[move_for(chord_of(count + 1))]) + kSlack;
+}
+
+Command Controller::update(Pad pad, Window window, float dt, float contact) {
     Command out;
 
     if (pad.dir != Dir::None) {
@@ -125,10 +137,18 @@ Command Controller::update(Pad pad, Window window, float dt) {
         return out;
     }
 
+    since_press_ = pressed ? 0.0f : since_press_ + dt;
     if (pressed) {
         if (count_ == 0) dir_ = direction_at_press(pad.dir);
         held_ = 0.0f;
         gap_ = 0.0f;
+    }
+
+    const int taps_now = count_ + (pad.action ? 1 : 0);
+    if (taps_now > 0 && !charging_ && held_ < kHoldTime && hurried(taps_now, contact)) {
+        count_ = taps_now;
+        spent_ = pad.action;
+        return finish();
     }
 
     if (pad.action) {
@@ -159,15 +179,12 @@ Command Controller::update(Pad pad, Window window, float dt) {
         ++count_;
         gap_ = 0.0f;
         held_ = 0.0f;
-        if (count_ >= 3) return finish();
         return out;
     }
 
     if (count_ > 0) {
         gap_ += dt;
-        if (gap_ >= kChordGap) {
-            out = finish();
-        }
+        if (gap_ >= kChordGap) out = finish();
     }
     return out;
 }
@@ -175,7 +192,7 @@ Command Controller::update(Pad pad, Window window, float dt) {
 Command Controller::finish() {
     Command out;
     out.commit = true;
-    out.chord = malice_ ? killer() : taps(static_cast<std::uint8_t>(std::clamp(count_, 1, 3)), dir_);
+    out.chord = chord_of(count_);
     out.tendency_x = tendency_x_;
     out.tendency_z = tendency_z_;
     forget();

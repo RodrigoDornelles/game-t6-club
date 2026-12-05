@@ -27,6 +27,7 @@ inline constexpr GLenum kCounterClockwise = 0x0901;
 inline constexpr GLenum kLessOrEqual = 0x0203;
 inline constexpr GLenum kTexture2d = 0x0DE1;
 inline constexpr GLenum kTexture0 = 0x84C0;
+inline constexpr GLenum kTexture1 = 0x84C1;
 inline constexpr GLenum kTextureMagFilter = 0x2800;
 inline constexpr GLenum kTextureMinFilter = 0x2801;
 inline constexpr GLenum kTextureWrapS = 0x2802;
@@ -54,6 +55,9 @@ inline constexpr GLenum kVertexShader = 0x8B31;
 inline constexpr GLenum kCompileStatus = 0x8B81;
 inline constexpr GLenum kLinkStatus = 0x8B82;
 inline constexpr GLenum kFramebuffer = 0x8D40;
+inline constexpr GLenum kColorAttachment0 = 0x8CE0;
+inline constexpr GLenum kFramebufferComplete = 0x8CD5;
+inline constexpr GLenum kOne = 1;
 
 #define PINGPING_GL_FUNCTIONS(X)                                                  \
     X(ActiveTexture, void, (GLenum))                                              \
@@ -82,6 +86,10 @@ inline constexpr GLenum kFramebuffer = 0x8D40;
     X(DeleteShader, void, (GLuint))                                               \
     X(DepthFunc, void, (GLenum))                                                  \
     X(DepthMask, void, (GLboolean))                                               \
+    X(CheckFramebufferStatus, GLenum, (GLenum))                                   \
+    X(DeleteFramebuffers, void, (GLsizei, const GLuint*))                         \
+    X(FramebufferTexture2D, void, (GLenum, GLenum, GLenum, GLuint, GLint))        \
+    X(GenFramebuffers, void, (GLsizei, GLuint*))                                  \
     X(Disable, void, (GLenum))                                                    \
     X(DisableVertexAttribArray, void, (GLuint))                                   \
     X(DrawElements, void, (GLenum, GLsizei, GLenum, const void*))                 \

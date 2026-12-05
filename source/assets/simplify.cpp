@@ -70,7 +70,7 @@ Attributes describe(const MeshData& mesh, const game::Skeleton& skeleton) {
 
 }
 
-MeshData simplify(const MeshData& source, const game::Skeleton& skeleton, float error) {
+MeshData simplify(const MeshData& source, const game::Skeleton& skeleton, float error, std::size_t target_triangles) {
     if (source.vertices.empty() || source.indices.empty()) return source;
     const Attributes attributes = describe(source, skeleton);
     std::vector<unsigned int> wide(source.indices.begin(), source.indices.end());
@@ -79,7 +79,7 @@ MeshData simplify(const MeshData& source, const game::Skeleton& skeleton, float 
         reduced.data(), wide.data(), wide.size(),
         &source.vertices[0].position[0], source.vertices.size(), sizeof(Vertex),
         attributes.values.data(), attributes.count * sizeof(float), attributes.weights.data(), attributes.count,
-        nullptr, 0, error, meshopt_SimplifyErrorAbsolute, nullptr);
+        nullptr, target_triangles * 3, error, meshopt_SimplifyErrorAbsolute, nullptr);
     reduced.resize(kept);
 
     constexpr std::uint32_t kUnmapped = ~0u;

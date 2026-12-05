@@ -8,19 +8,16 @@ away.skin=tank-feminine
 # any trait overrides the preset for that player; 0 is the authored mesh, positive grows the feminine side and negative the masculine one
 # silhouette: slimmer waist, wider hips, narrower shoulders (negative: broad shoulders, thicker waist) | arms: thinner arms (negative: heavier)
 # bust: breast (negative: pectoral) | glutes: seat and thighs (negative: the whole leg fills out) | legs: thigh girth (negative thinner)
-away.bust=1.0
-away.silhouette=0.7
-away.glutes=1.0
 
-home.bust=-2
-home.silhouette=-2
-home.arms=-2
-home.glutes=-2
 # skirt=on|off overrides the preset (the feminine one wears it); SELECT toggles it live
 away.skirt=on
 home.skirt=off
 
-# t6club-debug=<screen> opens straight on that screen; leave it out to start on the title. Accepted: title, localmatch, customize, combos,
+# Keys that are not about a player start with t6club-; an unknown one logs a warning.
+# t6club-debug=<screen> opens straight on that screen; leave it out to start on the title. Accepted: title, localmatch, customize, combos, options,
 # credits, pause, finished (pause and finished start a quick CPU match first); anything else logs a warning and opens the title
-# tc6-player2=enabled|disabled shows or hides "1P vs 2P" in Local Match
-tc6-player2=enabled
+# t6club-player2=enabled|disabled shows or hides "1P vs 2P" in Local Match
+t6club-player2=enabled
+# t6club-resolution=WxH is the size of the picture, each side 320 to 1920: 1280x720 (default), 1920x1080, 720x1280 (portrait), 800x800 ...
+# it wins over the frontend's pingping_resolution option; leave it out to use the option
+# t6club-resolution=1280x720

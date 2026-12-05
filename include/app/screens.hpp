@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include "app/app.hpp"
 
 namespace pingping::app {
@@ -12,15 +14,27 @@ using Run = void (*)(App&, const ui::NavInput&, ui::DrawList&);
 void enter_title(App& app);
 void run_title(App& app, const ui::NavInput& in, ui::DrawList& list);
 void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list);
+void enter_setup(App& app);
+void run_setup(App& app, const ui::NavInput& in, ui::DrawList& list);
 void enter_customize(App& app);
 void run_customize(App& app, const ui::NavInput& in, ui::DrawList& list);
 void enter_combos(App& app);
 void run_combos(App& app, const ui::NavInput& in, ui::DrawList& list);
+void run_options(App& app, const ui::NavInput& in, ui::DrawList& list);
+void enter_language(App& app);
+void run_language(App& app, const ui::NavInput& in, ui::DrawList& list);
 void enter_credits(App& app);
 void run_credits(App& app, const ui::NavInput& in, ui::DrawList& list);
 void run_match(App& app, const ui::NavInput& in, ui::DrawList& list);
 void enter_pause(App& app);
 void run_pause(App& app, const ui::NavInput& in, ui::DrawList& list);
 void run_finished(App& app, const ui::NavInput& in, ui::DrawList& list);
+
+// Arrows, hover and clicks over `items` (spatial navigation along `move`, hit-testing for the pointer): returns the enabled item activated
+// this frame, by OK on the focused one or a tap on it, or -1. Also eases the focus.
+int navigate(App& app, std::span<const ui::Rect> items, ui::Dir move, const ui::NavInput& in, ui::ItemMask enabled = ui::kEveryItem);
+
+// Fades the menu out and hands the camera to the player; OK, Back or a tap brings the menu back (app.cpp does both).
+void look_around(App& app);
 
 }

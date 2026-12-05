@@ -1,5 +1,7 @@
 #include "ui/typography.hpp"
 
+#include "i18n/catalog.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -246,7 +248,9 @@ float Typography::kerning(TextStyle style, char32_t left, char32_t right) const 
     return static_cast<float>(table[static_cast<std::size_t>(a) * kAsciiCount + static_cast<std::size_t>(b)]) * s.em;
 }
 
-float Typography::measure(TextStyle style, std::string_view text) const {
+float Typography::measure(TextStyle style, std::string_view text) const { return measure_literal(style, i18n::tr(text)); }
+
+float Typography::measure_literal(TextStyle style, std::string_view text) const {
     const float spacing = styles_[index(style)].tracking;
     float width = 0.0f;
     char32_t previous = 0;
@@ -289,6 +293,7 @@ std::string_view Typography::wrap_line(TextStyle style, std::string_view& rest, 
 }
 
 float Typography::wrapped_height(TextStyle style, std::string_view text, float width) const {
+    text = i18n::tr(text);
     int lines = 0;
     while (!text.empty()) {
         wrap_line(style, text, width);

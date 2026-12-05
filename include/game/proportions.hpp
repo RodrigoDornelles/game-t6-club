@@ -113,7 +113,7 @@ constexpr float value_of(const Proportions& shape, Trait trait) { return shape.*
 
 // Starting point for a character; every trait can be overridden afterwards.
 constexpr Proportions preset(Body body) {
-    return body == Body::Feminine ? Proportions{0.6f, 0.5f, 0.5f, 0.5f, 0.6f} : Proportions{};
+    return body == Body::Feminine ? Proportions{1.0f, 0.35f, 0.15f, 0.5f, 0.6f} : Proportions{};
 }
 
 }

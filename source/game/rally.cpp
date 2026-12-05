@@ -30,7 +30,6 @@ constexpr float kBalanceRecovery = 0.9f;
 constexpr float kClumsyBase = 0.012f;
 constexpr float kClumsyHard = 0.030f;
 constexpr float kClumsyUnsteady = 0.050f;
-constexpr float kQuickest = 0.55f;
 constexpr float kJumpCooldown = 0.28f;
 constexpr float kTendencyReach = 0.32f;
 constexpr float kAdvanceSpeed = 2.0f;
@@ -720,8 +719,8 @@ void Rally::resolve_swing() {
     balance_[index_of(side)] = std::max(0.0f, balance_[index_of(side)] - 0.85f * std::clamp(strain_ / 0.7f, 0.0f, 1.0f));
     const float error = meeting_.time > 1e-4f ? -meeting_.time : since_plane_;
     const float size = std::fabs(error);
-    const float window = 1.0f - 0.25f * plan(side).difficulty;
-    const Contact timing = size <= 0.04f * window ? Contact::Perfect : size <= 0.10f * window ? Contact::Good : size <= 0.20f ? Contact::Poor : Contact::Whiff;
+    const float window = 1.0f - kHardNarrowing * plan(side).difficulty;
+    const Contact timing = size <= kPerfectTiming * window ? Contact::Perfect : size <= 0.10f * window ? Contact::Good : size <= 0.20f ? Contact::Poor : Contact::Whiff;
     const Contact reach = stretch_ >= 0.38f ? Contact::Whiff : stretch_ >= 0.24f ? Contact::Poor : stretch_ >= 0.12f ? Contact::Good : Contact::Perfect;
     const Contact quality = std::max(timing, reach);
     if (fault_ || quality == Contact::Whiff) {

@@ -2,6 +2,8 @@
 
 #include <array>
 
+#include "base/pointer.hpp"
+
 namespace pingping::game {
 
 // One RetroPad. The sticks are -1..1 with x to the right and y up.
@@ -23,9 +25,11 @@ struct PadState {
 
 inline constexpr std::size_t kPadPorts = 2;
 
-// One pad per port (port 0 is also the keyboard), then what the camera and the preview scene read.
+// One pad per port (port 0 is also the keyboard), the mouse or finger (it plays Home in a match, see game/gesture.hpp), then what the
+// camera and the preview scene read.
 struct Input {
     std::array<PadState, kPadPorts> pads;
+    base::Pointer pointer;
     float orbit = 0.0f;
     float tilt = 0.0f;
     float zoom = 0.0f;

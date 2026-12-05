@@ -75,7 +75,7 @@ void demo_screen(DrawList& list, float time) {
     const float overline = left.y + 34.0f;
     list.text({left.x, overline}, TextStyle::Label, "CLUBHOUSE", theme.accent);
     const float title = list.paragraph({left.x, overline + 14.0f, left.w, 2.0f * type.line_height(TextStyle::Display)}, TextStyle::Display,
-                                       "The Tidy Tactical\nTable Tennis Club", theme.ink);
+                                       "The Tidy Tactical\nTable Tennis TV Club", theme.ink);
     list.paragraph({left.x, overline + 22.0f + title, 460.0f, 60.0f}, TextStyle::Body, "Spin, placement and a little patience.", theme.muted);
 
     const Rect grid{left.x, 268.0f, left.w, 360.0f};

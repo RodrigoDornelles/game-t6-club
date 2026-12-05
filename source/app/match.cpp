@@ -3,6 +3,7 @@
 
 #include "app/layout.hpp"
 #include "app/screens.hpp"
+#include "i18n/catalog.hpp"
 
 namespace pingping::app {
 
@@ -44,13 +45,13 @@ void announce(App& app) {
             holder = side;
         }
     }
-    if (stakes > match.stakes) say(match, std::string{kStakes[static_cast<std::size_t>(stakes)]} + " · " + std::string{full_name(lineup, holder)});
+    if (stakes > match.stakes) say(match, i18n::format("{0} · {1}", {i18n::tr(kStakes[static_cast<std::size_t>(stakes)]), i18n::tr(full_name(lineup, holder))}));
     match.stakes = stakes;
 
     const unsigned games = score.games(game::Side::Home) + score.games(game::Side::Away);
     if (games > match.games_played && !score.finished()) {
         const game::Side taker = score.last_game_points(game::Side::Home) > score.last_game_points(game::Side::Away) ? game::Side::Home : game::Side::Away;
-        say(match, "Game to " + std::string{full_name(lineup, taker)} + " · " + std::to_string(score.games(game::Side::Home)) + " – " + std::to_string(score.games(game::Side::Away)));
+        say(match, i18n::format("Game to {0} · {1} – {2}", {i18n::tr(full_name(lineup, taker)), std::to_string(score.games(game::Side::Home)), std::to_string(score.games(game::Side::Away))}));
     }
     match.games_played = games;
     match.toast_age += app.dt;

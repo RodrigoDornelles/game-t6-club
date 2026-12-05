@@ -1,5 +1,5 @@
-The Tidy Tactical Table Tennis Club
-The Tidy Tactical Table Tennis Club is a table tennis game packaged as a libretro core.
+The Tidy Tactical Table Tennis TV Club
+The Tidy Tactical Table Tennis TV Club is a table tennis game packaged as a libretro core.
 
 Characters and animations
 Animated Characters Protagonists (1.2) by Kenney (www.kenney.nl), licensed under CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/). The body mesh and skins in this game are reshaped and edited from that asset. Credit is not required, but it is given with thanks.

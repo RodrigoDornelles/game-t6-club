@@ -304,6 +304,7 @@ Pose solve_pose(const Skeleton& skeleton, const Rig& rig, const Posture& posture
 
     pose.chest = frame.at(rig.upper_chest);
     pose.pelvis = frame.at(rig.hips);
+    pose.head = frame.at(rig.head);
     pose.hips_turn = frame.rotation[static_cast<std::size_t>(rig.hips)] * skeleton.bind_rotation[static_cast<std::size_t>(rig.hips)].transposed();
     for (std::size_t i = 0; i < 2; ++i) {
         const auto upper = static_cast<std::size_t>(rig.legs[i].upper);

@@ -1,5 +1,7 @@
 #include "assets/manifest.hpp"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <initializer_list>
 #include <optional>
@@ -26,8 +28,46 @@ std::optional<float> parse_float(std::string_view text) {
 
 enum class Pass { Presets, Overrides };
 
-constexpr std::string_view kDebugKey = "t6club-debug";
-constexpr std::string_view kPlayer2Key = "tc6-player2";
+std::optional<unsigned> parse_side(std::string_view text) {
+    unsigned value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
+    return value;
+}
+
+// "1280x720": both sides within kMinSide..kMaxSide.
+std::optional<Resolution> parse_resolution(std::string_view text) {
+    const std::size_t cross = text.find_first_of("xX");
+    if (cross == std::string_view::npos) return std::nullopt;
+    const auto width = parse_side(text.substr(0, cross));
+    const auto height = parse_side(text.substr(cross + 1));
+    if (!width || !height || *width < kMinSide || *width > kMaxSide || *height < kMinSide || *height > kMaxSide) return std::nullopt;
+    return Resolution{*width, *height};
+}
+
+// A key of the manifest itself (not a player's): the name after kKeyPrefix and what it does with its value.
+struct Setting {
+    std::string_view name;
+    std::string_view expects;
+    bool (*apply)(Manifest&, std::string_view value);
+};
+
+constexpr std::array<Setting, 3> kSettings{{
+    {"debug", "a screen name", [](Manifest& manifest, std::string_view value) {
+         manifest.debug = std::string{value};
+         return true;
+     }},
+    {"player2", "enabled or disabled", [](Manifest& manifest, std::string_view value) {
+         if (value != "enabled" && value != "disabled") return false;
+         manifest.player2 = value == "enabled";
+         return true;
+     }},
+    {"resolution", "WxH with each side 320 to 1920, like 1280x720", [](Manifest& manifest, std::string_view value) {
+         const auto size = parse_resolution(value);
+         if (size) manifest.resolution = size;
+         return size.has_value();
+     }},
+}};
 
 game::Appearance* appearance_named(game::Roster& roster, std::string_view side) {
     if (side == "home") return &roster.home;
@@ -39,14 +79,15 @@ game::Appearance* appearance_named(game::Roster& roster, std::string_view side) 
 base::Result<void> apply(Manifest& manifest, Pass pass, std::string_view key, std::string_view value) {
     const auto invalid = [&] { return "pingpong.txt: '" + std::string{key} + "' has invalid value '" + std::string{value} + "'"; };
 
-    if (key == kDebugKey || key == kPlayer2Key) {
+    if (key.starts_with(kKeyPrefix)) {
         if (pass != Pass::Overrides) return {};
-        if (key == kDebugKey) {
-            manifest.debug = std::string{value};
+        const std::string_view name = key.substr(kKeyPrefix.size());
+        const auto known = std::find_if(kSettings.begin(), kSettings.end(), [&](const Setting& setting) { return setting.name == name; });
+        if (known == kSettings.end()) {
+            manifest.warnings.push_back("pingpong.txt: unknown key '" + std::string{key} + "' ignored");
             return {};
         }
-        if (value != "enabled" && value != "disabled") return base::fail(invalid());
-        manifest.player2 = value == "enabled";
+        if (!known->apply(manifest, value)) return base::fail(invalid() + ", expected " + std::string{known->expects});
         return {};
     }
 

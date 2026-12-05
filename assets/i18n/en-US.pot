@@ -1,0 +1,467 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: T6 Club\n"
+"Language: en-US\n"
+"Language-Name: English\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Graphics"
+msgstr ""
+
+msgid "Audio"
+msgstr ""
+
+msgid "Shadows"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Low"
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
+msgid "High"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Lightest."
+msgstr ""
+
+msgid "A soft spot under each player."
+msgstr ""
+
+msgid "Real shadows. Heaviest."
+msgstr ""
+
+msgid "Models"
+msgstr ""
+
+msgid "Textures"
+msgstr ""
+
+msgid "Bounce physics"
+msgstr ""
+
+msgid "Rigid bodies. Lightest."
+msgstr ""
+
+msgid "Bust, glutes and skirt move."
+msgstr ""
+
+msgid "Music"
+msgstr ""
+
+msgid "Classic"
+msgstr ""
+
+msgid "Rock"
+msgstr ""
+
+msgid "Master volume"
+msgstr ""
+
+msgid "Music volume"
+msgstr ""
+
+msgid "Effects volume"
+msgstr ""
+
+msgid "Shoes volume"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Sound is not in yet. Your levels are kept for when it is."
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Options"
+msgstr ""
+
+msgid "Kept between sessions."
+msgstr ""
+
+msgid "Remote"
+msgstr ""
+
+msgid "Joystick"
+msgstr ""
+
+msgid "Touch"
+msgstr ""
+
+msgid "joystick only"
+msgstr ""
+
+msgid "Left stick"
+msgstr ""
+
+msgid "Jump"
+msgstr ""
+
+msgid "Dirty stroke"
+msgstr ""
+
+msgid "R1 + stroke"
+msgstr ""
+
+msgid "Camera"
+msgstr ""
+
+msgid "Right stick"
+msgstr ""
+
+msgid "Camera zoom"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Look around"
+msgstr ""
+
+msgid "A mouse works the same: click, hold, drag."
+msgstr ""
+
+msgid "The drag is the arrow; a stroke plays once the pointer rests."
+msgstr ""
+
+msgid "hold"
+msgstr ""
+
+msgid "Hold"
+msgstr ""
+
+msgid "Drag"
+msgstr ""
+
+msgid "Tap"
+msgstr ""
+
+msgid "The arrow held at the first tap picks the stroke."
+msgstr ""
+
+msgid "Taps within {0} s chain; a third plays at once."
+msgstr ""
+
+msgid "Held {0} s it loads, full in {1} s more; release plays it."
+msgstr ""
+
+msgid "Strokes play only once the ball is coming back to you."
+msgstr ""
+
+msgid "Arrow first, then tap or hold OK."
+msgstr ""
+
+msgid "TIMING"
+msgstr ""
+
+msgid "The quickest button for every stroke."
+msgstr ""
+
+msgid "Everything else on the pad."
+msgstr ""
+
+msgid "X and Y play at once; B winds up and plays on release."
+msgstr ""
+
+msgid "Tap, hold or drag anywhere on the screen."
+msgstr ""
+
+msgid "GOOD TO KNOW"
+msgstr ""
+
+msgid "Controls"
+msgstr ""
+
+msgid "Switch tab"
+msgstr ""
+
+msgid "Credits"
+msgstr ""
+
+msgid "Scroll"
+msgstr ""
+
+msgid "Game point"
+msgstr ""
+
+msgid "Match point"
+msgstr ""
+
+msgid "Game to {0} · {1} – {2}"
+msgstr ""
+
+msgid "{0} · {1}"
+msgstr ""
+
+msgid "Orbit"
+msgstr ""
+
+msgid "Zoom"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Play a match"
+msgstr ""
+
+msgid "Customize"
+msgstr ""
+
+msgid "Body and outfit"
+msgstr ""
+
+msgid "Graphics and physics"
+msgstr ""
+
+msgid "Who made this"
+msgstr ""
+
+msgid "Multiplayer is not available yet"
+msgstr ""
+
+msgid "1P vs 2P"
+msgstr ""
+
+msgid "Two players, one screen"
+msgstr ""
+
+msgid "1P vs CPU"
+msgstr ""
+
+msgid "You against the club"
+msgstr ""
+
+msgid "CPU vs CPU"
+msgstr ""
+
+msgid "Sit back and watch"
+msgstr ""
+
+msgid "Multiplayer"
+msgstr ""
+
+msgid "Coming soon"
+msgstr ""
+
+msgid "The Tidy Tactical\nTable Tennis TV Club"
+msgstr ""
+
+msgid "Spin, placement and a little patience."
+msgstr ""
+
+msgid "Choose who plays."
+msgstr ""
+
+msgid "Best of 3"
+msgstr ""
+
+msgid "Best of 5"
+msgstr ""
+
+msgid "Best of {0}"
+msgstr ""
+
+msgid "Match setup"
+msgstr ""
+
+msgid "Match length"
+msgstr ""
+
+msgid "Play"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Quit to title"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "{0} wins"
+msgstr ""
+
+msgid "Last game {0} – {1}"
+msgstr ""
+
+msgid "Rematch"
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+msgid "Player 1"
+msgstr ""
+
+msgid "Player 2"
+msgstr ""
+
+msgid "Body"
+msgstr ""
+
+msgid "Outfit"
+msgstr ""
+
+msgid "Silhouette"
+msgstr ""
+
+msgid "Bust"
+msgstr ""
+
+msgid "Glutes"
+msgstr ""
+
+msgid "Adjust"
+msgstr ""
+
+msgid "Player"
+msgstr ""
+
+msgid "Rotate"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Feminine"
+msgstr ""
+
+msgid "Masculine"
+msgstr ""
+
+msgid "Bottom"
+msgstr ""
+
+msgid "Skirt"
+msgstr ""
+
+msgid "Shorts"
+msgstr ""
+
+msgid "Number"
+msgstr ""
+
+msgid "Clothes"
+msgstr ""
+
+msgid "Hold ← or →"
+msgstr ""
+
+msgid "Reset"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "‹  Back"
+msgstr ""
+
+msgid "CPU 1"
+msgstr ""
+
+msgid "CPU 2"
+msgstr ""
+
+msgid "Broadcast"
+msgstr ""
+
+msgid "Behind"
+msgstr ""
+
+msgid "Side"
+msgstr ""
+
+msgid "Court"
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
+msgid "First person"
+msgstr ""
+
+msgid "Overhead"
+msgstr ""
+
+msgid "Push"
+msgstr ""
+
+msgid "Power"
+msgstr ""
+
+msgid "Snap"
+msgstr ""
+
+msgid "Killer"
+msgstr ""
+
+msgid "Angle left"
+msgstr ""
+
+msgid "Angle right"
+msgstr ""
+
+msgid "Counter"
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
+msgid "Drop"
+msgstr ""
+
+msgid "Rocket"
+msgstr ""
+
+msgid "Curl left"
+msgstr ""
+
+msgid "Curl right"
+msgstr ""
+
+msgid "Slice left"
+msgstr ""
+
+msgid "Slice right"
+msgstr ""
+
+msgid "Pest"
+msgstr ""
+
+msgid "First to 2 games"
+msgstr ""
+
+msgid "First to 3 games"
+msgstr ""
+
+msgid "MATCH LENGTH"
+msgstr ""
+
+msgid "Extra"
+msgstr ""
+
+msgid "Where you stand"
+msgstr ""
+
+msgid "What the sticks and the other buttons do."
+msgstr ""
+

@@ -28,10 +28,11 @@ struct Resolution {
 };
 
 constexpr Resolution kDefaultResolution{1280, 720};
-constexpr Resolution kMaxResolution{1920, 1080};
+constexpr Resolution kMaxResolution{assets::kMaxSide, assets::kMaxSide};
 constexpr double kFramesPerSecond = 60.0;
 constexpr float kStickDeadZone = 0.15f;
 constexpr float kNavStick = 0.5f;
+constexpr float kPointerRange = 32767.0f;
 constexpr std::chrono::milliseconds kShapeSettle{300};
 
 // While a slider is being held in the fitting room the body is reshaped as a draft (no simplification) as often as the last one took; once
@@ -43,6 +44,8 @@ struct Runtime {
     game::Game session;
     assets::AssetSet content;
     Resolution resolution;
+    // The content file named the resolution, so the frontend's option no longer applies.
+    bool resolution_fixed = false;
     std::unique_ptr<Renderer> renderer;
     std::array<game::Proportions, 2> shown;
     std::array<bool, 2> polished{true, true};
@@ -54,6 +57,8 @@ struct Runtime {
     ui::DrawList list;
     render::UiAssets interface;
     std::unique_ptr<app::App> flow;
+    settings::Settings settings;
+    std::string settings_path;
 };
 
 retro_environment_t environment = nullptr;
@@ -61,6 +66,10 @@ retro_video_refresh_t video_refresh = nullptr;
 retro_input_poll_t input_poll = nullptr;
 retro_input_state_t input_state = nullptr;
 retro_log_printf_t log_printf = nullptr;
+// What a mouse without an absolute position has moved so far, kept as a place on the screen.
+base::Pointer mouse_position;
+bool mouse_seen = false;
+bool pointer_seen = false;
 retro_hw_render_callback hardware{};
 std::unique_ptr<Runtime> runtime;
 
@@ -77,12 +86,14 @@ Resolution read_resolution() {
     unsigned width = 0;
     unsigned height = 0;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value &&
-        std::sscanf(variable.value, "%ux%u", &width, &height) == 2 && width > 0 && height > 0 &&
+        std::sscanf(variable.value, "%ux%u", &width, &height) == 2 && width >= assets::kMinSide && height >= assets::kMinSide &&
         width <= kMaxResolution.width && height <= kMaxResolution.height) {
         return {width, height};
     }
     return kDefaultResolution;
 }
+
+float aspect_of(Resolution resolution) { return static_cast<float>(resolution.width) / static_cast<float>(resolution.height); }
 
 retro_game_geometry geometry_of(Resolution resolution) {
     retro_game_geometry geometry{};
@@ -90,7 +101,7 @@ retro_game_geometry geometry_of(Resolution resolution) {
     geometry.base_height = resolution.height;
     geometry.max_width = kMaxResolution.width;
     geometry.max_height = kMaxResolution.height;
-    geometry.aspect_ratio = static_cast<float>(resolution.width) / static_cast<float>(resolution.height);
+    geometry.aspect_ratio = aspect_of(resolution);
     return geometry;
 }
 
@@ -107,7 +118,7 @@ void RETRO_CALLCONV context_reset() {
     }
 
     auto renderer = std::make_unique<Renderer>(api);
-    if (auto ready = renderer->initialize(runtime->content); !ready) {
+    if (auto ready = renderer->initialize(runtime->content, runtime->settings); !ready) {
         log(RETRO_LOG_ERROR, ready.error().message);
         return;
     }
@@ -187,19 +198,68 @@ bool stick_past(unsigned axis, float direction) {
     return false;
 }
 
-// RetroArch maps a keyboard and a remote onto the pad, so the pad is all the menus read, plus Backspace as Back (Escape is the
-// frontend's own). Either pad drives a menu.
+// RetroArch maps a keyboard and a remote onto the pad, so the pad is all the menus read, plus SELECT and Backspace as Back, R3 and C as look around
+// (Escape is the frontend's own). Either pad drives a menu.
 ui::Nav read_nav() {
     ui::Nav nav;
     nav.up = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_UP) || stick_past(RETRO_DEVICE_ID_ANALOG_Y, -1.0f);
     nav.down = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_DOWN) || stick_past(RETRO_DEVICE_ID_ANALOG_Y, 1.0f);
     nav.left = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_LEFT) || stick_past(RETRO_DEVICE_ID_ANALOG_X, -1.0f);
     nav.right = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_RIGHT) || stick_past(RETRO_DEVICE_ID_ANALOG_X, 1.0f);
-    nav.ok = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_A) || held_on_any_port(RETRO_DEVICE_ID_JOYPAD_START);
-    nav.back = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_B) || key(RETROK_BACKSPACE);
+    nav.ok = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_A) || held_on_any_port(RETRO_DEVICE_ID_JOYPAD_B) || held_on_any_port(RETRO_DEVICE_ID_JOYPAD_START);
+    nav.back = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_X) || held_on_any_port(RETRO_DEVICE_ID_JOYPAD_Y) ||
+               held_on_any_port(RETRO_DEVICE_ID_JOYPAD_SELECT) || key(RETROK_BACKSPACE);
     nav.previous = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_L);
     nav.next = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_R);
+    nav.look = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_R3) || key(RETROK_c);
     return nav;
+}
+
+float unit_of(int value) { return base::clamp((static_cast<float>(value) + kPointerRange) / (2.0f * kPointerRange), 0.0f, 1.0f); }
+
+// The frontend's pointer: a touch screen, or the desktop mouse, which RetroArch reports as a pointer over the video viewport (not the
+// window) with its place always valid but a count of 0 until a button is down. Only when the frontend has no pointer at all, and has
+// not shown any life in it, does a mouse that reports how far it moved stand in: its place is accumulated, so it drifts from the real
+// cursor and is flagged `relative` for the menus to ignore.
+base::Pointer read_pointer_place() {
+    const auto pointer = [](unsigned id) { return static_cast<int>(input_state(0, RETRO_DEVICE_POINTER, 0, id)); };
+    const int x = pointer(RETRO_DEVICE_ID_POINTER_X);
+    const int y = pointer(RETRO_DEVICE_ID_POINTER_Y);
+    const bool pressed = pointer(RETRO_DEVICE_ID_POINTER_PRESSED) != 0;
+    base::Pointer out;
+    if (pointer(RETRO_DEVICE_ID_POINTER_COUNT) > 0 || pressed || x != 0 || y != 0) pointer_seen = true;
+    if (pointer_seen) {
+        out.x = unit_of(x);
+        out.y = unit_of(y);
+        out.present = pointer(RETRO_DEVICE_ID_POINTER_IS_OFFSCREEN) == 0;
+        out.down = out.present && pressed;
+        return out;
+    }
+    const auto mouse = [](unsigned id) { return static_cast<int>(input_state(0, RETRO_DEVICE_MOUSE, 0, id)); };
+    const int dx = mouse(RETRO_DEVICE_ID_MOUSE_X);
+    const int dy = mouse(RETRO_DEVICE_ID_MOUSE_Y);
+    const bool left = mouse(RETRO_DEVICE_ID_MOUSE_LEFT) != 0;
+    if (!mouse_seen && (dx != 0 || dy != 0 || left)) {
+        mouse_seen = true;
+        mouse_position.x = 0.5f;
+        mouse_position.y = 0.5f;
+    }
+    if (!mouse_seen) return out;
+    const Resolution size = runtime ? runtime->resolution : kDefaultResolution;
+    mouse_position.x = base::clamp(mouse_position.x + static_cast<float>(dx) / static_cast<float>(size.width), 0.0f, 1.0f);
+    mouse_position.y = base::clamp(mouse_position.y + static_cast<float>(dy) / static_cast<float>(size.height), 0.0f, 1.0f);
+    mouse_position.present = true;
+    mouse_position.down = left;
+    mouse_position.relative = true;
+    return mouse_position;
+}
+
+// The place of the pointer and how far the mouse wheel turned this frame: positive is down, in notches.
+base::Pointer read_pointer() {
+    base::Pointer out = read_pointer_place();
+    const auto wheel = [](unsigned id) { return static_cast<int>(input_state(0, RETRO_DEVICE_MOUSE, 0, id)); };
+    out.wheel = wheel(RETRO_DEVICE_ID_MOUSE_WHEELDOWN) - wheel(RETRO_DEVICE_ID_MOUSE_WHEELUP);
+    return out;
 }
 
 game::Input read_input() {
@@ -228,9 +288,12 @@ game::Input read_input() {
 
 app::Controls read_controls() {
     app::Controls controls;
+    const base::Pointer pointer = read_pointer();
     controls.nav = read_nav();
+    if (!pointer.relative) controls.nav.pointer = pointer;
     controls.start = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_START);
     controls.input = read_input();
+    controls.input.pointer = pointer;
     return controls;
 }
 
@@ -298,6 +361,51 @@ void refresh_shapes() {
     state.shape_ready_at = done + (done - now);
 }
 
+// The frontend's save directory is the only place a core may write; without one the options last for the session.
+std::string settings_path_of() {
+    const char* directory = nullptr;
+    if (!environment(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &directory) || !directory || !*directory) return {};
+    return assets::join_path(directory, "t6club-settings.txt");
+}
+
+// The language the frontend runs in, as a code of assets/i18n; what a first run starts the language choice on (English when unknown).
+std::string frontend_language() {
+    unsigned language = RETRO_LANGUAGE_ENGLISH;
+    if (!environment(RETRO_ENVIRONMENT_GET_LANGUAGE, &language)) return "en-US";
+    return language == RETRO_LANGUAGE_PORTUGUESE_BRAZIL || language == RETRO_LANGUAGE_PORTUGUESE_PORTUGAL ? "pt-BR" : "en-US";
+}
+
+settings::Settings load_settings(const std::string& path) {
+    settings::Settings defaults;
+    defaults.language = frontend_language();
+    if (path.empty()) return defaults;
+    auto text = assets::read_file(path);
+    return text ? settings::parse(*text) : defaults;
+}
+
+void save_settings(const std::string& path, const settings::Settings& value) {
+    if (path.empty()) return;
+    FILE* file = std::fopen(path.c_str(), "wb");
+    if (!file) {
+        log(RETRO_LOG_WARN, "cannot write " + path);
+        return;
+    }
+    const std::string text = settings::to_text(value);
+    std::fwrite(text.data(), 1, text.size(), file);
+    std::fclose(file);
+}
+
+void apply_settings() {
+    Runtime& state = *runtime;
+    state.settings = state.flow->settings();
+    state.session.set_bounce(state.settings.bounce == settings::Bounce::On);
+    if (auto applied = assets::apply(state.content, state.settings); !applied) log(RETRO_LOG_ERROR, applied.error().message);
+    if (state.renderer) {
+        if (auto applied = state.renderer->apply(state.settings, state.content); !applied) log(RETRO_LOG_ERROR, applied.error().message);
+    }
+    save_settings(state.settings_path, state.settings);
+}
+
 void start_interface(const std::string& directory, const assets::Manifest& manifest) {
     Runtime& state = *runtime;
     auto interface = render::load_ui_assets(directory);
@@ -313,9 +421,10 @@ void start_interface(const std::string& directory, const assets::Manifest& manif
 
     const auto known = app::debug_screens();
     if (!manifest.debug.empty() && std::find(known.begin(), known.end(), manifest.debug) == known.end()) {
-        log(RETRO_LOG_WARN, "t6club-debug '" + manifest.debug + "' is not a screen, opening the title");
+        log(RETRO_LOG_WARN, std::string{assets::kKeyPrefix} + "debug '" + manifest.debug + "' is not a screen, opening the title");
     }
-    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, manifest.debug, manifest.player2});
+    const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
+    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, manifest.debug, manifest.player2, first_run}, state.settings);
 }
 
 }
@@ -326,7 +435,7 @@ RETRO_API void retro_set_environment(retro_environment_t callback) {
     environment = callback;
 
     static const retro_variable variables[] = {
-        {"pingping_resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360"},
+        {"pingping_resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
         {nullptr, nullptr},
     };
     callback(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(variables));
@@ -347,7 +456,7 @@ RETRO_API unsigned retro_api_version() { return RETRO_API_VERSION; }
 
 RETRO_API void retro_get_system_info(retro_system_info* info) {
     *info = {};
-    info->library_name = "The Tidy Tactical Table Tennis Club";
+    info->library_name = "T6 Club";
     info->library_version = "0.1";
     info->valid_extensions = "txt";
     info->need_fullpath = true;
@@ -391,7 +500,9 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
 
     game::Match match{parsed->roster};
     const auto started = std::chrono::steady_clock::now();
-    auto loaded_assets = assets::load_assets(directory, *parsed, match.court());
+    const std::string settings_path = settings_path_of();
+    const settings::Settings initial = load_settings(settings_path);
+    auto loaded_assets = assets::load_assets(directory, *parsed, match.court(), initial);
     if (!loaded_assets) {
         log(RETRO_LOG_ERROR, loaded_assets.error().message);
         return false;
@@ -402,8 +513,17 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     log(RETRO_LOG_INFO, "assets loaded in " + std::to_string(loaded.count()) + " ms, character mesh " + std::to_string(character.vertices.size()) +
                             " vertices / " + std::to_string(character.indices.size() / 3) + " triangles");
 
-    runtime = std::make_unique<Runtime>(game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), read_resolution(),
+    for (const std::string& warning : parsed->warnings) log(RETRO_LOG_WARN, warning);
+    const Resolution resolution = parsed->resolution ? Resolution{parsed->resolution->width, parsed->resolution->height} : read_resolution();
+    runtime = std::make_unique<Runtime>(game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), resolution,
                                         std::array<game::Proportions, 2>{parsed->roster.home.shape, parsed->roster.away.shape});
+    runtime->resolution_fixed = parsed->resolution.has_value();
+    runtime->settings = initial;
+    runtime->session.set_bounce(initial.bounce == settings::Bounce::On);
+    runtime->settings_path = settings_path;
+    runtime->session.set_aspect(aspect_of(resolution));
+    mouse_seen = false;
+    pointer_seen = false;
     start_interface(directory, *parsed);
     return true;
 }
@@ -415,10 +535,14 @@ RETRO_API void retro_run() {
     if (!runtime) return;
 
     bool options_changed = false;
-    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
-        runtime->resolution = read_resolution();
-        retro_game_geometry geometry = geometry_of(runtime->resolution);
-        environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+    if (!runtime->resolution_fixed && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
+        const Resolution wanted = read_resolution();
+        if (wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height) {
+            runtime->resolution = wanted;
+            runtime->session.set_aspect(aspect_of(wanted));
+            retro_game_geometry geometry = geometry_of(wanted);
+            environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+        }
     }
 
     input_poll();
@@ -427,8 +551,11 @@ RETRO_API void retro_run() {
     if (runtime->flow) {
         runtime->list.begin(runtime->typography, static_cast<int>(width), static_cast<int>(height));
         app::frame(*runtime->flow, read_controls(), kStep, runtime->list);
+        if (runtime->flow->settings_changed()) apply_settings();
     } else {
-        runtime->session.update(read_input(), kStep);
+        game::Input input = read_input();
+        input.pointer = read_pointer();
+        runtime->session.update(input, kStep);
     }
     refresh_shapes();
     report_events();

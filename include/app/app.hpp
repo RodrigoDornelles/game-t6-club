@@ -6,24 +6,27 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "app/combos.hpp"
 #include "app/credits.hpp"
+#include "i18n/languages.hpp"
 #include "game/camera_style.hpp"
 #include "game/game.hpp"
 #include "game/input.hpp"
 #include "game/lineup.hpp"
+#include "settings/settings.hpp"
 #include "ui/draw_list.hpp"
 #include "ui/navigator.hpp"
 
 namespace pingping::app {
 
-enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Credits, Match, Pause, Finished };
-inline constexpr std::size_t kScreenCount = 8;
+enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Options, Language, Setup, Credits, Match, Pause, Finished };
+inline constexpr std::size_t kScreenCount = 11;
 
-// One frame of everything the frontend is holding. `nav` is for the menus, `input` for the match; `start` is on both because START
-// opens the pause menu in a match and confirms in a menu.
+// One frame of everything the frontend is holding. `nav` is for the menus (its pointer included), `input` for the match and the camera;
+// `start` is on both because START opens the pause menu in a match and confirms in a menu.
 struct Controls {
     ui::Nav nav;
     bool start = false;
@@ -37,13 +40,15 @@ struct Options {
     std::string debug;
     // Whether "1P vs 2P" is offered in Local Match.
     bool player2 = true;
+    // No settings were saved yet: the game opens by asking the language.
+    bool first_run = false;
 };
 
 // What was chosen so far; it outlives every match of the session.
 struct Session {
     game::Lineup lineup = game::Lineup::one_vs_cpu();
-    unsigned best_of = game::kDefaultBestOf;
     game::CameraStyle camera = game::CameraStyle::Broadcast;
+    settings::Settings settings;
 };
 
 // A screen on the stack: Back returns to the one below with the focus where it was.
@@ -55,13 +60,37 @@ struct Page {
 struct CustomizeState {
     int player = 0;
     float shown_player = 0.0f;
+    // Body (the shape) or Outfit (the skirt now, the clothes one day).
+    int section = 0;
+    float shown_section = 0.0f;
     std::array<bool, 2> feminine{};
     std::array<float, 2> shown_feminine{};
     std::array<float, 2> shown_skirt{};
+    std::array<char, 8> number_label{};
+    // The Rotate row has focus, so the held arrows turn the camera around the character; `spin` eases that turn in and out.
+    bool rotating = false;
+    float spin = 0.0f;
+    // -1 or 1 while a pointer holds the left or right turn button of the Rotate row.
+    int pointer_spin = 0;
 };
 
-struct LocalState {
-    float shown_best_of = 0.0f;
+struct OptionsState {
+    int tab = 0;
+    float shown_tab = 0.0f;
+};
+
+// Looking around: the menu fades out and the arrows, the right stick, L1 / R1 and a pointer drag steer the camera until OK, Back or a tap.
+struct LookState {
+    bool on = false;
+    float shown = 0.0f;
+    // The pause menu turns the match camera loose for it and puts the chosen style back afterwards.
+    bool restore_camera = false;
+};
+
+// A short message over a menu, such as the answer to a card that cannot be chosen yet.
+struct Notice {
+    std::string_view text;
+    float age = 1000.0f;
 };
 
 struct ComboState {
@@ -89,8 +118,11 @@ struct MatchState {
 };
 
 // The whole application as plain data; the screens are free functions in screens.hpp that read and change it.
+//
+// The core reads the menu's settings through settings() and applies them when settings_changed() reports an edit; the first values come
+// from the constructor, so the ones it loaded show in Options.
 struct App {
-    App(game::Game& game, Options options);
+    App(game::Game& game, Options options, settings::Settings initial = {});
     App(const App&) = delete;
     App& operator=(const App&) = delete;
 
@@ -111,15 +143,32 @@ struct App {
     bool start_pressed = false;
     // True while the title's quiet match (and its slow camera) is what the scene shows.
     bool backdrop = false;
+    bool settings_dirty = false;
+    ui::PointerInput pointer;
+    // A press that began outside the menu's panel: dragging it turns the camera (Customize and Pause).
+    bool orbiting = false;
+    LookState look;
+    Notice notice;
+
+    // What the Start screen picked, waiting on the match setup before it begins.
+    game::Lineup setup_lineup = game::Lineup::one_vs_cpu();
+    std::string_view setup_title;
 
     CustomizeState customize;
-    LocalState local;
+    OptionsState options_view;
     ComboState combo_tab;
     CreditsState credits_view;
     MatchState match;
+    i18n::Languages languages;
     ComboBook book;
     Credits credits;
-    std::array<char, 40> camera_label{};
+    std::array<char, 64> camera_label{};
+    // Counts down from 1 after the pause menu changed the camera; the window stays faint meanwhile so the new view can be seen.
+    float camera_glance = 0.0f;
+
+    const settings::Settings& settings() const { return session.settings; }
+    // True once after the player changed a setting; reading it clears it.
+    bool settings_changed() { return std::exchange(settings_dirty, false); }
 };
 
 const Page& top(const App& app);

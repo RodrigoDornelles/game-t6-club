@@ -30,6 +30,11 @@ inline constexpr float kChargeTime = 0.50f;
 inline constexpr float kOverholdTime = 0.25f;
 // Held while the ball is far, the button keeps jumping every so often.
 inline constexpr float kHopRepeat = 0.30f;
+// The quickest a person taps the action button again; a tap that cannot be followed by another one in time is played at once instead of
+// waiting out kChordGap.
+inline constexpr float kRetap = 0.09f;
+// The time to contact when the caller does not know it: no chord is ever hurried.
+inline constexpr float kContactUnknown = 1.0e9f;
 
 struct Command {
     bool jump = false;
@@ -46,19 +51,24 @@ struct Command {
 // Reads one player's buttons, arrows and stick. The stick is always the tendency (where to stand, left/right and closer/back). The jump
 // button hops (held, it keeps hopping). While the ball is coming the arrows pick the stroke and the action button is read as a chord:
 // tapped once, twice, three times, or held and released. On a joystick the strong button winds up while held and plays when released, the
-// light button and the block button play at once, and the arrow held with strong or light gives the stroke its effect.
+// light button and the block button play at once, and the arrow held with strong or light gives the stroke its effect. `contact` is the
+// seconds until the ball is where it is played: the chord waits kChordGap for another tap, but never past the moment the stroke so far
+// would still be swung to a Perfect contact, nor when no further tap could be made in time.
 class Controller {
 public:
-    Command update(Pad pad, Window window, float dt);
+    Command update(Pad pad, Window window, float dt, float contact = kContactUnknown);
 
 private:
     void forget();
     Dir direction_at_press(Dir held) const;
     Command finish();
+    Chord chord_of(int count) const;
+    bool hurried(int count, float contact) const;
 
     bool down_ = false;
     float held_ = 0.0f;
     float gap_ = 0.0f;
+    float since_press_ = 0.0f;
     int count_ = 0;
     Dir dir_ = Dir::None;
     Dir recent_ = Dir::None;

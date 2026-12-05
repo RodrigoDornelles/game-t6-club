@@ -1,5 +1,8 @@
 #include "ui/draw_list.hpp"
 
+#include "i18n/catalog.hpp"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -9,6 +12,18 @@ namespace {
 
 // Deep inside every shape: the corner terms vanish and coverage is 1. Exactly representable in fp16, the fragment precision on Mali-400.
 constexpr float kInside = -4096.0f;
+
+constexpr float kPortraitBelow = 0.8f;
+constexpr float kLandscapeAbove = 1.25f;
+constexpr float kSquareBox = 960.0f;
+
+// Indexed by Orientation.
+constexpr std::array<Vec2, 3> kDesignBox{{{kVirtualWidth, kVirtualHeight}, {kVirtualHeight, kVirtualWidth}, {kSquareBox, kSquareBox}}};
+
+Orientation orientation_of(float aspect) {
+    if (aspect >= kLandscapeAbove) return Orientation::Landscape;
+    return aspect <= kPortraitBelow ? Orientation::Portrait : Orientation::Square;
+}
 
 }
 
@@ -22,8 +37,13 @@ void DrawList::begin(Typography& typography, int width, int height) {
     typography_ = &typography;
     width_ = width;
     height_ = height;
-    scale_ = std::min(static_cast<float>(width) / kVirtualWidth, static_cast<float>(height) / kVirtualHeight);
-    origin_ = {std::round((static_cast<float>(width) - kVirtualWidth * scale_) * 0.5f), std::round((static_cast<float>(height) - kVirtualHeight * scale_) * 0.5f)};
+    const auto w = static_cast<float>(std::max(width, 1));
+    const auto h = static_cast<float>(std::max(height, 1));
+    orientation_ = orientation_of(w / h);
+    const Vec2 box = kDesignBox[static_cast<std::size_t>(orientation_)];
+    scale_ = std::min(w / box.x, h / box.y);
+    size_ = {w / scale_, h / scale_};
+    origin_ = {};
     opacity_ = 1.0f;
     vertices_.clear();
     commands_.clear();
@@ -137,8 +157,12 @@ void DrawList::image(TextureId texture, Rect area, Color tint, Rect uv) {
 }
 
 float DrawList::text(Vec2 baseline, TextStyle style, std::string_view utf8, Color color, Align align) {
+    return place_text(baseline, style, i18n::tr(utf8), color, align);
+}
+
+float DrawList::place_text(Vec2 baseline, TextStyle style, std::string_view utf8, Color color, Align align) {
     const Typography& type = *typography_;
-    const float width = align == Align::Left ? 0.0f : type.measure(style, utf8);
+    const float width = align == Align::Left ? 0.0f : type.measure_literal(style, utf8);
     constexpr std::array<float, 3> kAnchor{0.0f, 0.5f, 1.0f};
     const Vec2 start = to_pixels({baseline.x - width * kAnchor[static_cast<std::size_t>(align)], baseline.y});
     const float pen_y = std::round(start.y);
@@ -185,11 +209,12 @@ void DrawList::label(Rect box, TextStyle style, std::string_view utf8, Color col
 float DrawList::paragraph(Rect box, TextStyle style, std::string_view utf8, Color color, Align align) {
     constexpr std::array<float, 3> kAnchor{0.0f, 0.5f, 1.0f};
     const float x = box.x + box.w * kAnchor[static_cast<std::size_t>(align)];
+    utf8 = i18n::tr(utf8);
     const float step = typography_->line_height(style);
     float top = box.y;
     while (!utf8.empty() && top + step <= box.bottom() + 0.5f) {
         const std::string_view line = typography_->wrap_line(style, utf8, box.w);
-        text({x, baseline_in(top, style)}, style, line, color, align);
+        place_text({x, baseline_in(top, style)}, style, line, color, align);
         top += step;
     }
     return top - box.y;

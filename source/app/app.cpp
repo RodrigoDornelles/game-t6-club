@@ -16,21 +16,34 @@ void nothing(App&) {}
 struct ScreenSpec {
     Enter enter;
     Run run;
+    // Whether SELECT (or the screen's own button) may hide it to look around the scene.
+    bool looks;
 };
 
 // Indexed by Screen.
 constexpr std::array<ScreenSpec, kScreenCount> kScreens{{
-    {enter_title, run_title},
-    {nothing, run_local_match},
-    {enter_customize, run_customize},
-    {enter_combos, run_combos},
-    {enter_credits, run_credits},
-    {nothing, run_match},
-    {enter_pause, run_pause},
-    {nothing, run_finished},
+    {enter_title, run_title, false},
+    {nothing, run_local_match, false},
+    {enter_customize, run_customize, true},
+    {enter_combos, run_combos, false},
+    {nothing, run_options, false},
+    {enter_language, run_language, false},
+    {enter_setup, run_setup, false},
+    {enter_credits, run_credits, false},
+    {nothing, run_match, false},
+    {enter_pause, run_pause, true},
+    {nothing, run_finished, false},
 }};
 
-constexpr std::array<std::string_view, 7> kDebugScreens{"title", "localmatch", "customize", "combos", "credits", "pause", "finished"};
+constexpr std::array<std::string_view, 10> kDebugScreens{"title", "localmatch", "customize", "combos", "options", "language", "setup", "credits", "pause", "finished"};
+constexpr std::array<Screen, 10> kDebugTargets{Screen::Title, Screen::LocalMatch, Screen::Customize, Screen::Combos, Screen::Options, Screen::Language, Screen::Setup, Screen::Credits, Screen::Pause, Screen::Finished};
+
+// The camera turns 1.6 rad/s at full stick (OrbitCamera keeps its rate private).
+constexpr float kDragTurn = base::kPi;
+constexpr float kCameraTurnRate = 1.6f;
+constexpr float kSpinRate = 0.7f;
+constexpr float kSpinEase = 0.3f;
+constexpr std::array<ui::Hint, 4> kLookHints{{{"↑↓←→", "Orbit"}, {"Drag", "Orbit"}, {"L1 R1", "Zoom"}, {"A / B", "Done"}}};
 
 constexpr float kStep = 1.0f / 60.0f;
 constexpr int kMaxFastForward = 60 * 900;
@@ -41,7 +54,18 @@ constexpr float kSwayDelay = 1.6f;
 
 std::size_t index_of(Screen screen) { return static_cast<std::size_t>(screen); }
 
+void stop_looking(App& app) {
+    app.game.centre_room(false);
+    if (app.look.restore_camera) app.game.set_camera(app.session.camera);
+    app.look.on = false;
+    app.look.restore_camera = false;
+}
+
 void enter(App& app, Page page) {
+    stop_looking(app);
+    app.look.shown = 0.0f;
+    app.orbiting = false;
+    app.notice = {};
     app.focus = ui::Focus{};
     app.focus.set(page.focus);
     app.age = 0.0f;
@@ -63,17 +87,76 @@ game::Input backdrop_input(App& app) {
     return input;
 }
 
-game::Input game_input(App& app, const Controls& controls) {
-    const Screen screen = top(app).screen;
-    if (screen == Screen::Match) return match_input(controls);
-    if (app.backdrop) return backdrop_input(app);
+float axis(bool negative, bool positive) { return static_cast<float>(positive) - static_cast<float>(negative); }
+
+// A drag turns the camera by as much as the pointer travelled: across the whole width is half a circle.
+void add_drag(const App& app, ui::Vec2 screen, game::Input& input) {
+    const ui::PointerInput& pointer = app.pointer;
+    if (!pointer.down || !pointer.dragged || app.dt <= 0.0f) return;
+    const float per_pixel = kDragTurn / screen.x / (kCameraTurnRate * app.dt);
+    input.orbit -= pointer.delta.x * per_pixel;
+    input.tilt += pointer.delta.y * per_pixel;
+}
+
+// The arrows and the shoulders steer too while looking around.
+game::Input look_input(const App& app, const Controls& controls, ui::Vec2 screen) {
     game::Input input;
-    if (screen == Screen::Customize) {
-        input.orbit = controls.input.orbit;
-        input.tilt = controls.input.tilt;
-        input.zoom = controls.input.zoom;
-    }
+    input.orbit = controls.input.orbit + axis(controls.nav.left, controls.nav.right);
+    input.tilt = controls.input.tilt + axis(controls.nav.down, controls.nav.up);
+    input.zoom = controls.input.zoom + axis(controls.nav.previous, controls.nav.next);
+    add_drag(app, screen, input);
     return input;
+}
+
+// The fitting room turns without any special mode: the held arrows on the Rotate row (eased), L2 / R2 and the right stick, which also
+// tilts, and a drag that starts beside the panel.
+game::Input customize_input(App& app, const Controls& controls, ui::Vec2 screen) {
+    CustomizeState& state = app.customize;
+    state.spin = ui::approach(state.spin, state.pointer_spin != 0 ? static_cast<float>(state.pointer_spin) : state.rotating ? axis(controls.nav.left, controls.nav.right) : 0.0f, app.dt, kSpinEase);
+    game::Input input;
+    input.orbit = controls.input.orbit + controls.input.zoom + kSpinRate * ui::smooth(std::abs(state.spin)) * (state.spin < 0.0f ? -1.0f : 1.0f);
+    input.tilt = controls.input.tilt;
+    if (app.orbiting) add_drag(app, screen, input);
+    return input;
+}
+
+game::Input game_input(App& app, const Controls& controls, ui::Vec2 screen) {
+    const Screen screen_now = top(app).screen;
+    if (screen_now == Screen::Match) return match_input(controls);
+    if (app.backdrop) return backdrop_input(app);
+    if (app.look.on) return look_input(app, controls, screen);
+    if (screen_now == Screen::Customize) return customize_input(app, controls, screen);
+    game::Input input;
+    if (app.orbiting) add_drag(app, screen, input);
+    return input;
+}
+
+// SELECT opens the look; OK, Back, SELECT, START or a tap closes it. Returns true when this frame's presses were spent on it.
+bool steer_look(App& app, const ui::NavInput& in) {
+    if (!kScreens[index_of(top(app).screen)].looks) return false;
+    if (!app.look.on) {
+        if (!in.look) return false;
+        look_around(app);
+        return true;
+    }
+    if (in.ok || in.back || in.look || in.pointer.tapped() || app.start_pressed) {
+        stop_looking(app);
+        app.start_pressed = false;
+    }
+    return true;
+}
+
+void draw_look_hints(const App& app, ui::DrawList& list) {
+    const float shown = ui::smooth(app.look.shown);
+    if (shown <= 0.001f) return;
+    list.set_opacity(shown);
+    const float width = ui::measure(list, kLookHints);
+    const ui::Rect safe = list.safe_area();
+    const float left = safe.center().x - width * 0.5f;
+    const float y = safe.bottom() - 20.0f;
+    list.rect({left - 18.0f, y - 23.0f, width + 36.0f, 46.0f}, list.theme().hud, 23.0f);
+    ui::draw(list, kLookHints, {left, y});
+    list.set_opacity(1.0f);
 }
 
 // Plays the quiet match ahead without drawing, so a screen that needs a certain moment (a finished match) can open on it.
@@ -83,35 +166,36 @@ void fast_forward(App& app, int steps, bool until_finished) {
 
 void open(App& app, std::string_view name) {
     const auto known = std::find(kDebugScreens.begin(), kDebugScreens.end(), name);
-    const std::size_t which = static_cast<std::size_t>(known - kDebugScreens.begin());
+    const Screen which = known == kDebugScreens.end() ? Screen::Title : kDebugTargets[static_cast<std::size_t>(known - kDebugScreens.begin())];
     go(app, Screen::Title);
     switch (which) {
-        case 1: push(app, Screen::LocalMatch); break;
-        case 2: push(app, Screen::Customize); break;
-        case 3: push(app, Screen::Combos); break;
-        case 4: push(app, Screen::Credits); break;
-        case 5:
+        case Screen::Title: break;
+        case Screen::Pause:
             start_match(app, game::Lineup::cpu_vs_cpu());
             fast_forward(app, 60 * 5, false);
             push(app, Screen::Pause);
             break;
-        case 6: {
-            const unsigned best_of = std::exchange(app.session.best_of, 1u);
+        case Screen::Finished: {
             start_match(app, game::Lineup::cpu_vs_cpu());
-            app.session.best_of = best_of;
+            app.game.restart(game::Lineup::cpu_vs_cpu(), 1u, app.frames + 1);
             fast_forward(app, kMaxFastForward, true);
             go(app, Screen::Finished);
             break;
         }
-        default: break;
+        default: push(app, which); break;
     }
 }
 
 }
 
-App::App(game::Game& game, Options options_) : game{game}, options{std::move(options_)} {
+App::App(game::Game& game, Options options_, settings::Settings initial) : game{game}, options{std::move(options_)} {
+    session.settings = initial;
+    languages.load(options.directory);
+    if (!languages.select(session.settings.language)) session.settings.language = std::string{i18n::kDefaultLanguage};
+    book.build();
     go(*this, Screen::Title);
     open(*this, options.debug);
+    if (options.first_run && options.debug.empty()) go(*this, Screen::Language);
 }
 
 const Page& top(const App& app) { return app.stack[app.depth - 1]; }
@@ -137,7 +221,7 @@ void pop(App& app) {
 
 void show_backdrop(App& app) {
     app.game.fitting_room(std::nullopt);
-    app.game.restart(game::Lineup::cpu_vs_cpu(), app.session.best_of, app.frames + 1);
+    app.game.restart(game::Lineup::cpu_vs_cpu(), app.settings().games(), app.frames + 1);
     app.game.set_camera(game::CameraStyle::Broadcast);
     app.backdrop = true;
 }
@@ -145,7 +229,7 @@ void show_backdrop(App& app) {
 void start_match(App& app, game::Lineup lineup) {
     app.session.lineup = lineup;
     app.game.fitting_room(std::nullopt);
-    app.game.restart(lineup, app.session.best_of, app.frames + 1);
+    app.game.restart(lineup, app.settings().games(), app.frames + 1);
     app.game.set_camera(app.session.camera);
     app.backdrop = false;
     app.match = {};
@@ -159,15 +243,39 @@ void frame(App& app, const Controls& controls, float dt, ui::DrawList& list) {
     app.clock += dt;
     app.start_pressed = controls.start && !app.start_held;
     app.start_held = controls.start;
-    const ui::NavInput presses = app.navigator.update(controls.nav, dt);
+    const ui::Vec2 screen_size = list.screen().size();
+    const ui::NavInput presses = app.navigator.update(controls.nav, dt, screen_size);
+    app.pointer = presses.pointer;
+    if (!presses.pointer.down) app.orbiting = false;
+    const bool looking = steer_look(app, presses);
+    app.look.shown = ui::approach(app.look.shown, app.look.on ? 1.0f : 0.0f, dt, list.theme().look_time);
+    app.notice.age += dt;
 
     if (app.backdrop && app.game.finished()) show_backdrop(app);
-    app.game.update(game_input(app, controls), dt);
+    app.game.update(game_input(app, controls, screen_size), dt);
 
     const Screen screen = top(app).screen;
-    list.set_opacity(screen == Screen::Match ? 1.0f : ui::smooth(app.age / list.theme().fade_time));
-    kScreens[index_of(screen)].run(app, presses, list);
+    const float fade_in = screen == Screen::Match ? 1.0f : ui::smooth(app.age / list.theme().fade_time);
+    list.set_opacity(fade_in * (1.0f - ui::smooth(app.look.shown)));
+    kScreens[index_of(screen)].run(app, looking ? ui::NavInput{} : presses, list);
     list.set_opacity(1.0f);
+    draw_look_hints(app, list);
+    if (presses.pointer.present && top(app).screen != Screen::Match) ui::draw(list, ui::Cursor{presses.pointer.at, presses.pointer.down});
+}
+
+void look_around(App& app) {
+    app.look.on = true;
+    app.game.centre_room(true);
+    app.look.restore_camera = top(app).screen == Screen::Pause && app.game.camera() != game::CameraStyle::Free;
+    if (app.look.restore_camera) app.game.set_camera(game::CameraStyle::Free);
+}
+
+int navigate(App& app, std::span<const ui::Rect> items, ui::Dir move, const ui::NavInput& in, ui::ItemMask enabled) {
+    const int tapped = app.focus.point(items, in.pointer, enabled);
+    app.focus.move(items, move, enabled);
+    app.focus.update(items.size(), app.dt, ui::kTheme.focus_time);
+    if (tapped >= 0) return tapped;
+    return in.ok && ui::enabled(enabled, app.focus.current()) ? app.focus.current() : -1;
 }
 
 std::span<const std::string_view> debug_screens() { return kDebugScreens; }

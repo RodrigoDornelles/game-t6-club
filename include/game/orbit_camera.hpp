@@ -33,11 +33,12 @@ public:
         max_distance_ = farthest;
     }
 
-    base::Mat4 view() const {
+    base::Vec3 eye() const {
         const float flat = std::cos(pitch_);
-        const base::Vec3 eye = focus_ + base::Vec3{std::sin(yaw_) * flat, std::sin(pitch_), std::cos(yaw_) * flat} * distance_;
-        return base::Mat4::look_at(eye, focus_, {0.0f, 1.0f, 0.0f});
+        return focus_ + base::Vec3{std::sin(yaw_) * flat, std::sin(pitch_), std::cos(yaw_) * flat} * distance_;
     }
+
+    base::Mat4 view() const { return base::Mat4::look_at(eye(), focus_, {0.0f, 1.0f, 0.0f}); }
 
 private:
     static constexpr float kTurnRate = 1.6f;

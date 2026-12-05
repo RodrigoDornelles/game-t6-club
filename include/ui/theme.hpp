@@ -47,9 +47,12 @@ struct Theme {
     Color toast = Color::hex(0x1B1F24, 0.94f);
     Color on_toast = Color::hex(0xFFFFFF);
     Color hud = Color::hex(0xFFFFFF, 0.90f);
+    // A card or control that cannot be chosen yet: still there, but quieter than the paper around it.
+    Color inert = Color::hex(0xF6F3EE, 0.78f);
+    Color inert_ink = Color::hex(0x6F757D, 0.70f);
 
-    // 5% of the screen on every side: what overscan on a TV may crop.
-    Rect safe_area{64.0f, 36.0f, 1152.0f, 648.0f};
+    // A fraction of the screen on every side, whichever way it is turned: what overscan on a TV may crop.
+    float safe_margin = 0.05f;
     float gap = 24.0f;
     float padding = 28.0f;
     float radius_card = 22.0f;
@@ -64,6 +67,7 @@ struct Theme {
     float focus_ring = 3.0f;
     float focus_time = 0.16f;
     float fade_time = 0.22f;
+    float look_time = 0.2f;
 
     std::array<TextSpec, kTextStyleCount> text{{
         {Face::Light, 50.0f, -0.6f, 1.14f},

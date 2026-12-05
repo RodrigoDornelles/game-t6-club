@@ -84,6 +84,7 @@ struct Pose {
     // Where the chest and the pelvis ended up, in the character's space, so the animator can feel their acceleration.
     base::Vec3 chest;
     base::Vec3 pelvis;
+    base::Vec3 head;
     // How far the hips were turned from the bind pose (yaw, pitch and roll), for what is worn on them.
     base::Mat3 hips_turn = base::Mat3::identity();
     std::array<base::Mat3, 2> thigh{base::Mat3::identity(), base::Mat3::identity()};

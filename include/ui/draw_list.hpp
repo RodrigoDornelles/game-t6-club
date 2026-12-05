@@ -54,9 +54,13 @@ struct DrawCommand {
     Clip clip;
 };
 
-// What a screen fills every frame, in virtual 1280x720 pixels; begin() maps them onto the real target, scaled to fit and centred
-// (letterboxed when the target is not 16:9). Text lands on whole pixels so it stays as crisp as the atlas. Nothing allocates after
-// the first frames: the buffers are reused.
+// Which layout a target asks for: wider than 5:4, taller than 4:5, or anything in between.
+enum class Orientation : std::uint8_t { Landscape, Portrait, Square };
+
+// What a screen fills every frame, in virtual pixels; begin() picks the orientation's design box (1280x720, 720x1280 or 960x960), scales
+// it to fit the real target and stretches the virtual screen along the spare axis, so nothing is letterboxed and a layout written against
+// screen() and safe_area() fills any size. Text lands on whole pixels so it stays as crisp as the atlas. Nothing allocates after the first
+// frames: the buffers are reused.
 //
 //     list.begin(typography, width, height);
 //     list.scrim(list.theme().veil);
@@ -70,8 +74,11 @@ public:
 
     const Theme& theme() const { return *theme_; }
     const Typography& typography() const { return *typography_; }
-    static constexpr Rect screen() { return {0.0f, 0.0f, kVirtualWidth, kVirtualHeight}; }
-    Rect safe_area() const { return theme_->safe_area; }
+    Rect screen() const { return {0.0f, 0.0f, size_.x, size_.y}; }
+    Rect safe_area() const { return screen().inset(size_.x * theme_->safe_margin, size_.y * theme_->safe_margin); }
+    Orientation orientation() const { return orientation_; }
+    // Where a pointer (0..1 over the framebuffer) lands in virtual pixels.
+    Vec2 locate(float x, float y) const { return {(x * static_cast<float>(width_) - origin_.x) / scale_, (y * static_cast<float>(height_) - origin_.y) / scale_}; }
     float pixel_scale() const { return scale_; }
     int target_width() const { return width_; }
     int target_height() const { return height_; }
@@ -112,6 +119,7 @@ public:
     std::size_t quad_count() const { return vertices_.size() / 4; }
 
 private:
+    float place_text(Vec2 baseline, TextStyle style, std::string_view translated, Color color, Align align);
     void shape(Vec2 centre, Vec2 half, Vec2 axis, float radius, float stroke, float softness, Color color);
     void push_quad(const Vertex& a, const Vertex& b, const Vertex& c, const Vertex& d, TextureId texture, bool flat);
     Vec2 to_pixels(Vec2 p) const { return {p.x * scale_ + origin_.x, p.y * scale_ + origin_.y}; }
@@ -122,6 +130,8 @@ private:
     int height_ = 0;
     float scale_ = 1.0f;
     Vec2 origin_;
+    Vec2 size_{kVirtualWidth, kVirtualHeight};
+    Orientation orientation_ = Orientation::Landscape;
     float opacity_ = 1.0f;
     std::vector<Vertex> vertices_;
     std::vector<DrawCommand> commands_;

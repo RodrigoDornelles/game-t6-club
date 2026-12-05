@@ -38,6 +38,15 @@ enum class Contact : std::uint8_t { None, Perfect, Good, Poor, Body, Whiff };
 
 // From the press to the contact; the forward stroke is already drawn back when it starts, so this is the explosive part.
 inline constexpr float kSwingTime = 0.32f;
+// A stroke committed late is swung faster, but never in less than this share of its time.
+inline constexpr float kQuickest = 0.55f;
+// A contact this close to the ideal moment is Perfect, narrowed by a fraction of the stroke's difficulty.
+inline constexpr float kPerfectTiming = 0.04f;
+inline constexpr float kHardNarrowing = 0.25f;
+
+// How far from the meeting point the ball may still be when `move` is committed and be swung to a Perfect contact: any later and even the
+// quickest swing ends behind the ball by more than the window.
+constexpr float latest_commit(const Move& move) { return kQuickest * kSwingTime * move.swing - kPerfectTiming * (1.0f - kHardNarrowing * move.difficulty); }
 
 struct Swing {
     bool active = false;

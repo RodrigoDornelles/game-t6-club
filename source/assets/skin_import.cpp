@@ -72,7 +72,7 @@ std::uint16_t pack_5551(Rgba c, int x, int y, bool flat) {
 
 }
 
-base::Result<TextureData> import_skin_png(const std::string& path) {
+base::Result<TextureData> import_skin_png(const std::string& path, int max_size) {
     auto file = read_file(path);
     if (!file) return std::unexpected{std::move(file.error())};
 
@@ -82,7 +82,7 @@ base::Result<TextureData> import_skin_png(const std::string& path) {
     Pixels source{stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file->data()), static_cast<int>(file->size()), &width, &height, &channels, 4), &stbi_image_free};
     if (!source) return base::fail(path + ": " + stbi_failure_reason());
 
-    const int factor = width > kSkinSize ? width / kSkinSize : 1;
+    const int factor = width > max_size ? width / max_size : 1;
     const int size = width / factor;
     if (width != height || width % factor != 0 || !std::has_single_bit(static_cast<unsigned>(size))) {
         return base::fail(path + ": skin must be a square power-of-two image");

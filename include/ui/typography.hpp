@@ -51,7 +51,10 @@ public:
     // a few tens of milliseconds, so it only happens when the resolution changes. DrawList::begin calls it.
     void prepare(float pixel_scale);
 
+    // Text passes through i18n::tr first, so a label is measured in the language it is drawn in; `measure_literal` is for a string that
+    // was translated already.
     float measure(TextStyle style, std::string_view text) const;
+    float measure_literal(TextStyle style, std::string_view text) const;
     float line_height(TextStyle style) const { return styles_[index(style)].line_height; }
     float ascent(TextStyle style) const { return styles_[index(style)].ascent; }
     float cap_height(TextStyle style) const { return styles_[index(style)].cap_height; }

@@ -74,7 +74,10 @@ void for_each_word(std::string_view text, Visit visit) {
     }
 }
 
-bool is_joiner(std::string_view word) { return word == "+" || word == "/" || word == "or"; }
+bool is_joiner(std::string_view word) {
+    const auto first = static_cast<unsigned char>(word.front());
+    return word == "+" || word == "/" || word == "›" || (first >= 'a' && first <= 'z');
+}
 
 float keycap_width(const DrawList& list, std::string_view key) {
     return std::max(kKeycapHeight, list.typography().measure(TextStyle::Caption, key) + 2.0f * kKeycapPadding);
@@ -114,27 +117,42 @@ void draw(DrawList& list, const Card& card, Rect area, float focus) {
     const Theme& theme = list.theme();
     const TextStyle sub = TextStyle::Caption;
     const Typography& type = list.typography();
-    const Rect r = lifted(theme, area, focus);
-    elevation(list, r, theme.radius_card, focus);
-    list.rect(r, theme.card, theme.radius_card);
-    list.outline(r, theme.accent.faded(focus), theme.focus_ring, theme.radius_card);
+    const float lift = card.disabled ? 0.0f : focus;
+    const Rect r = lifted(theme, area, lift);
+    if (card.disabled) {
+        list.rect(r, theme.inert, theme.radius_card);
+        list.outline(r, theme.card, 1.5f, theme.radius_card);
+    } else {
+        elevation(list, r, theme.radius_card, lift);
+        list.rect(r, theme.card, theme.radius_card);
+        list.outline(r, theme.accent.faded(lift), theme.focus_ring, theme.radius_card);
+    }
 
     const Rect inner = r.inset(theme.padding - 2.0f, theme.padding - 4.0f);
-    if (!card.tag.empty()) list.text({inner.x, inner.y + type.cap_height(TextStyle::Label)}, TextStyle::Label, card.tag, mix(theme.muted, theme.accent, focus));
-    list.text({inner.right() - 8.0f * (1.0f - focus), inner.y + type.cap_height(TextStyle::Heading)}, TextStyle::Heading, "→", theme.accent.faded(focus),
+    const Color title_color = card.disabled ? theme.inert_ink : theme.ink;
+    const Color quiet = card.disabled ? theme.inert_ink : theme.muted;
+    if (!card.tag.empty()) list.text({inner.x, inner.y + type.cap_height(TextStyle::Label)}, TextStyle::Label, card.tag, mix(quiet, theme.accent, lift));
+    list.text({inner.right() - 8.0f * (1.0f - lift), inner.y + type.cap_height(TextStyle::Heading)}, TextStyle::Heading, "→", theme.accent.faded(lift),
               Align::Right);
 
     const float sub_height = card.subtitle.empty() ? 0.0f : std::min(type.wrapped_height(sub, card.subtitle, inner.w), 2.0f * type.line_height(sub));
     const Rect subtitle{inner.x, inner.bottom() - sub_height, inner.w, sub_height};
-    list.paragraph(subtitle, sub, card.subtitle, theme.muted);
+    list.paragraph(subtitle, sub, card.subtitle, quiet);
     const float title_top = subtitle.y - type.line_height(TextStyle::Heading) - (sub_height > 0.0f ? 2.0f : 0.0f);
-    list.text({inner.x, list.baseline_in(title_top, TextStyle::Heading)}, TextStyle::Heading, card.title, theme.ink);
+    list.text({inner.x, list.baseline_in(title_top, TextStyle::Heading)}, TextStyle::Heading, card.title, title_color);
 }
 
 void draw(DrawList& list, const Button& button, Rect area, float focus) {
     const Theme& theme = list.theme();
-    const Rect r = area.scaled(1.0f + theme.focus_scale * focus);
+    const float lift = button.disabled ? 0.0f : focus;
+    const Rect r = area.scaled(1.0f + theme.focus_scale * lift);
     const float radius = r.h * 0.5f;
+    if (button.disabled) {
+        list.rect(r, theme.inert, radius);
+        list.outline(r, theme.line, 1.5f, radius);
+        list.label(r, TextStyle::Strong, button.label, theme.inert_ink, Align::Center);
+        return;
+    }
     if (button.primary) {
         list.shadow(r.inset(6.0f, 2.0f), theme.accent.faded(0.30f + 0.25f * focus), 16.0f, radius, 6.0f);
         list.rect(r, theme.accent, radius);
@@ -146,6 +164,52 @@ void draw(DrawList& list, const Button& button, Rect area, float focus) {
     const float gap = 4.0f;
     list.outline(r.inset(-(gap + theme.focus_ring)), theme.accent.faded(focus), theme.focus_ring, radius + gap + theme.focus_ring);
     list.label(r, TextStyle::Strong, button.label, button.primary ? theme.on_accent : theme.ink, Align::Center);
+}
+
+void draw(DrawList& list, const Pick& pick, Rect area, float focus) {
+    const Theme& theme = list.theme();
+    const Rect r = area.scaled(1.0f + theme.focus_scale * focus);
+    const float radius = theme.radius_card;
+    list.shadow(r.inset(8.0f, 4.0f), (pick.selected ? theme.accent : theme.shadow).faded((pick.selected ? 0.18f : 0.0f) + 0.35f * focus), 20.0f, radius, 8.0f);
+    list.rect(r, pick.selected ? mix(theme.card, theme.accent, 0.08f) : theme.card, radius);
+    list.outline(r, pick.selected ? theme.accent : theme.track, pick.selected ? 2.5f : 1.5f, radius);
+    const float gap = 4.0f;
+    list.outline(r.inset(-(gap + theme.focus_ring)), theme.accent.faded(focus), theme.focus_ring, radius + gap + theme.focus_ring);
+    const Rect inner = r.inset(20.0f, 0.0f);
+    const float title_height = list.typography().line_height(TextStyle::Heading);
+    const float caption_height = list.typography().line_height(TextStyle::Caption);
+    const float top = r.center().y - (title_height + caption_height + 4.0f) * 0.5f;
+    list.text({r.center().x, list.baseline_in(top, TextStyle::Heading)}, TextStyle::Heading, pick.title, pick.selected ? theme.accent : theme.ink, Align::Center);
+    list.text({r.center().x, list.baseline_in(top + title_height + 4.0f, TextStyle::Caption)}, TextStyle::Caption, pick.caption, theme.muted, Align::Center);
+    if (pick.selected) list.circle({inner.right() - 6.0f, r.y + 20.0f}, 6.0f, theme.accent);
+}
+
+namespace {
+
+constexpr float kTurnButton = 44.0f;
+constexpr float kTurnGap = 10.0f;
+
+}
+
+TurnButtons turn_buttons(Rect area) {
+    const float y = area.center().y - kTurnButton * 0.5f;
+    const float right = area.right() - 14.0f;
+    return {{right - 2.0f * kTurnButton - kTurnGap, y, kTurnButton, kTurnButton}, {right - kTurnButton, y, kTurnButton, kTurnButton}};
+}
+
+void draw(DrawList& list, const Turn& turn, Rect area, float focus) {
+    const Theme& theme = list.theme();
+    row_focus(list, area, focus);
+    list.label(area.inset(18.0f, 0.0f), TextStyle::Body, turn.label, theme.ink);
+    const TurnButtons buttons = turn_buttons(area);
+    const std::array<std::pair<Rect, bool>, 2> sides{{{buttons.left, turn.left}, {buttons.right, turn.right}}};
+    for (std::size_t i = 0; i < sides.size(); ++i) {
+        const auto& [box, pressed] = sides[i];
+        const Rect r = pressed ? box.scaled(0.92f) : box;
+        list.rect(r, pressed ? theme.accent : theme.card, r.h * 0.5f);
+        list.outline(r, pressed ? theme.accent : theme.track, 1.5f, r.h * 0.5f);
+        list.label(r, TextStyle::Heading, i == 0 ? "‹" : "›", pressed ? theme.on_accent : theme.accent, Align::Center);
+    }
 }
 
 void draw(DrawList& list, const Toggle& toggle, Rect area, float focus) {
@@ -163,59 +227,151 @@ void draw(DrawList& list, const Toggle& toggle, Rect area, float focus) {
     list.label({track.x - 140.0f, track.y, 128.0f, track.h}, TextStyle::Caption, on >= 0.5f ? toggle.on_text : toggle.off_text, theme.muted, Align::Right);
 }
 
+namespace {
+
+// Where the slider's track runs: the row's width, less the printed ends when it has them.
+struct Track {
+    float x0;
+    float x1;
+    float y;
+};
+
+Track track_of(const DrawList& list, const Slider& slider, Rect area, std::array<char, 24>& low, std::array<char, 24>& high, std::string_view& low_text,
+               std::string_view& high_text) {
+    const Rect inner = area.inset(18.0f, 12.0f);
+    const bool bipolar = slider.min < 0.0f && slider.max > 0.0f;
+    low_text = slider.ends ? format_fixed(low, slider.min, slider.decimals, bipolar) : std::string_view{};
+    high_text = slider.ends ? format_fixed(high, slider.max, slider.decimals, bipolar) : std::string_view{};
+    const Typography& type = list.typography();
+    const float lead = slider.ends ? type.measure(TextStyle::Label, low_text) + 12.0f : 0.0f;
+    const float tail = slider.ends ? type.measure(TextStyle::Label, high_text) + 12.0f : 0.0f;
+    return {inner.x + 2.0f + lead, inner.right() - 2.0f - tail, inner.bottom() - 8.0f};
+}
+
+}
+
 void draw(DrawList& list, const Slider& slider, Rect area, float focus) {
     const Theme& theme = list.theme();
     const Typography& type = list.typography();
-    row_focus(list, area, focus);
+    const float lit = slider.disabled ? 0.0f : focus;
+    row_focus(list, area, lit);
     const Rect inner = area.inset(18.0f, 12.0f);
     const Rect heading = inner.top_slice(type.line_height(TextStyle::Body));
 
     const bool bipolar = slider.min < 0.0f && slider.max > 0.0f;
     std::array<char, 24> buffer;
     const std::string_view value = format_fixed(buffer, slider.value, slider.decimals, bipolar);
-    const float chevron = 16.0f * focus;
-    list.label(heading, TextStyle::Body, slider.label, theme.ink);
-    list.label(heading.offset(-chevron, 0.0f), TextStyle::Strong, value, theme.ink, Align::Right);
-    if (focus > 0.001f) {
+    const float chevron = 16.0f * lit;
+    const Color ink = slider.disabled ? theme.inert_ink : theme.ink;
+    list.label(heading, TextStyle::Body, slider.label, ink);
+    list.label(heading.offset(-chevron, 0.0f), TextStyle::Strong, value, ink, Align::Right);
+    if (lit > 0.001f) {
         const float value_left = heading.right() - chevron - type.measure(TextStyle::Strong, value);
-        list.label({value_left - 18.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "‹", theme.accent.faded(focus), Align::Center);
-        list.label({heading.right() - 12.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "›", theme.accent.faded(focus), Align::Center);
+        list.label({value_left - 18.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "‹", theme.accent.faded(lit), Align::Center);
+        list.label({heading.right() - 12.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "›", theme.accent.faded(lit), Align::Center);
+    }
+
+    std::array<char, 24> low;
+    std::array<char, 24> high;
+    std::string_view low_text;
+    std::string_view high_text;
+    const auto [x0, x1, y] = track_of(list, slider, area, low, high, low_text, high_text);
+    if (slider.ends) {
+        const float baseline = y + type.cap_height(TextStyle::Label) * 0.5f;
+        list.text({inner.x, baseline}, TextStyle::Label, low_text, slider.disabled ? theme.inert_ink : theme.muted);
+        list.text({inner.right(), baseline}, TextStyle::Label, high_text, slider.disabled ? theme.inert_ink : theme.muted, Align::Right);
     }
 
     const float range = slider.max - slider.min;
-    const float t = range > 0.0f ? std::clamp((slider.value - slider.min) / range, 0.0f, 1.0f) : 0.0f;
+    const float t = range != 0.0f ? std::clamp((slider.value - slider.min) / range, 0.0f, 1.0f) : 0.0f;
     const float zero = bipolar ? -slider.min / range : 0.0f;
-    const float y = inner.bottom() - 8.0f;
-    const float x0 = inner.x + 2.0f;
-    const float x1 = inner.right() - 2.0f;
     const auto at = [&](float u) { return lerp(x0, x1, u); };
-    list.line({x0, y}, {x1, y}, 4.0f, theme.track);
+    list.line({x0, y}, {x1, y}, 4.0f, slider.disabled ? theme.line : theme.track);
+    if (slider.disabled) {
+        list.circle({at(t), y}, 7.0f, theme.track);
+        return;
+    }
     if (bipolar) list.line({at(zero), y - 7.0f}, {at(zero), y + 7.0f}, 2.0f, theme.track);
     list.line({at(std::min(zero, t)), y}, {at(std::max(zero, t)), y}, 4.0f, theme.accent);
 
     const Vec2 thumb{at(t), y};
-    const float radius = 10.0f + 2.0f * focus;
+    const float radius = 10.0f + 2.0f * lit;
     list.shadow({thumb.x - radius, thumb.y - radius, 2.0f * radius, 2.0f * radius}, theme.shadow, 6.0f, radius, 1.5f);
     list.circle(thumb, radius, theme.card);
-    list.ring(thumb, radius, lerp(1.5f, 3.0f, focus), mix(theme.track, theme.accent, focus));
+    list.ring(thumb, radius, lerp(1.5f, 3.0f, lit), mix(theme.track, theme.accent, lit));
 }
+
+float value_at(const DrawList& list, const Slider& slider, Rect area, float x) {
+    std::array<char, 24> low;
+    std::array<char, 24> high;
+    std::string_view low_text;
+    std::string_view high_text;
+    const Track track = track_of(list, slider, area, low, high, low_text, high_text);
+    const float t = track.x1 > track.x0 ? std::clamp((x - track.x0) / (track.x1 - track.x0), 0.0f, 1.0f) : 0.0f;
+    return lerp(slider.min, slider.max, t);
+}
+
+void draw(DrawList& list, const Choice& choice, Rect area, float focus) {
+    const Theme& theme = list.theme();
+    const Typography& type = list.typography();
+    row_focus(list, area, focus);
+    const Rect inner = area.inset(18.0f, 12.0f);
+    const Rect heading = choice.description.empty() ? inner : inner.top_slice(type.line_height(TextStyle::Body));
+    const float chevron = 16.0f * focus;
+    list.label(heading, TextStyle::Body, choice.label, theme.ink);
+    list.label(heading.offset(-chevron - 4.0f * focus, 0.0f), TextStyle::Strong, choice.value, mix(theme.ink, theme.accent, focus), Align::Right);
+    if (focus > 0.001f) {
+        const float value_left = heading.right() - chevron - 4.0f - type.measure(TextStyle::Strong, choice.value);
+        list.label({value_left - 18.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "‹", theme.accent.faded(focus), Align::Center);
+        list.label({heading.right() - 12.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "›", theme.accent.faded(focus), Align::Center);
+    }
+    if (choice.description.empty()) return;
+    const Rect line = inner.bottom_slice(type.line_height(TextStyle::Caption));
+    list.label(line, TextStyle::Caption, choice.description, theme.muted);
+}
+
+namespace {
+
+constexpr std::size_t kMaxTabs = 8;
+
+// Where each tab label sits; the gap closes up when the labels would not fit.
+// A tab may carry a second, quieter line after a newline ("Joystick\nAttacks").
+std::pair<std::string_view, std::string_view> split_label(std::string_view label) {
+    const std::size_t newline = label.find('\n');
+    if (newline == std::string_view::npos) return {label, {}};
+    return {label.substr(0, newline), label.substr(newline + 1)};
+}
+
+std::size_t tab_layout(const Typography& type, const Tabs& tabs, Rect area, std::array<float, kMaxTabs>& x, std::array<float, kMaxTabs>& w, float& gap) {
+    constexpr float kGap = 34.0f;
+    constexpr float kTightest = 14.0f;
+    const std::size_t count = std::min(tabs.labels.size(), kMaxTabs);
+    float total = 0.0f;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto [first, second] = split_label(tabs.labels[i]);
+        total += w[i] = std::max(type.measure(TextStyle::Strong, first), type.measure(TextStyle::Caption, second));
+    }
+    gap = count > 1 ? std::clamp((area.w - total) / static_cast<float>(count - 1), kTightest, kGap) : kGap;
+    float cursor = area.x;
+    for (std::size_t i = 0; i < count; ++i) {
+        x[i] = cursor;
+        cursor += w[i] + gap;
+    }
+    return count;
+}
+
+}
+
+bool on_at(Rect area, float x) { return x > area.right() - 18.0f - 27.0f; }
 
 void draw(DrawList& list, const Tabs& tabs, Rect area, float focus) {
     const Theme& theme = list.theme();
     const Typography& type = list.typography();
-    constexpr float kGap = 34.0f;
-    constexpr std::size_t kMaxTabs = 8;
-    const std::size_t count = std::min(tabs.labels.size(), kMaxTabs);
-    if (count == 0) return;
-
     std::array<float, kMaxTabs> x{};
     std::array<float, kMaxTabs> w{};
-    float cursor = area.x;
-    for (std::size_t i = 0; i < count; ++i) {
-        x[i] = cursor;
-        w[i] = type.measure(TextStyle::Strong, tabs.labels[i]);
-        cursor += w[i] + kGap;
-    }
+    float gap = 0.0f;
+    const std::size_t count = tab_layout(type, tabs, area, x, w, gap);
+    if (count == 0) return;
 
     const float s = std::clamp(tabs.selected, 0.0f, static_cast<float>(count - 1));
     const auto i0 = static_cast<std::size_t>(s);
@@ -226,14 +382,33 @@ void draw(DrawList& list, const Tabs& tabs, Rect area, float focus) {
 
     const float base = area.bottom() - 2.0f;
     list.line({area.x, base}, {area.right(), base}, theme.hairline, theme.line);
-    if (focus > 0.001f) list.rect({under_x - 14.0f, area.y + 2.0f, under_w + 28.0f, area.h - 12.0f}, theme.accent_wash.faded(focus), (area.h - 12.0f) * 0.5f);
+    const float wash = std::min(14.0f, gap * 0.5f);
+    if (focus > 0.001f) list.rect({under_x - wash, area.y + 2.0f, under_w + 2.0f * wash, area.h - 12.0f}, theme.accent_wash.faded(focus), (area.h - 12.0f) * 0.5f);
     const Rect text_box{area.x, area.y + 2.0f, area.w, area.h - 12.0f};
     for (std::size_t i = 0; i < count; ++i) {
         const float nearness = std::max(0.0f, 1.0f - std::abs(s - static_cast<float>(i)));
         const Color color = mix(theme.muted, mix(theme.ink, theme.accent, focus), nearness);
-        list.label({x[i], text_box.y, w[i], text_box.h}, TextStyle::Strong, tabs.labels[i], color);
+        const auto [first, second] = split_label(tabs.labels[i]);
+        if (second.empty()) {
+            list.label({x[i], text_box.y, w[i], text_box.h}, TextStyle::Strong, first, color, Align::Center);
+            continue;
+        }
+        const float half = text_box.h * 0.5f;
+        list.label({x[i], text_box.y - 3.0f, w[i], half + 3.0f}, TextStyle::Strong, first, color, Align::Center);
+        list.label({x[i], text_box.y + half - 4.0f, w[i], half + 4.0f}, TextStyle::Caption, second, mix(theme.muted, color, 0.5f), Align::Center);
     }
     list.line({under_x + 1.5f, base - 1.0f}, {under_x + under_w - 1.5f, base - 1.0f}, 3.0f, theme.accent);
+}
+
+int tab_at(const DrawList& list, const Tabs& tabs, Rect area, Vec2 at) {
+    std::array<float, kMaxTabs> x{};
+    std::array<float, kMaxTabs> w{};
+    float gap = 0.0f;
+    const std::size_t count = tab_layout(list.typography(), tabs, area, x, w, gap);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (Rect{x[i] - gap * 0.5f, area.y, w[i] + gap, area.h}.contains(at)) return static_cast<int>(i);
+    }
+    return -1;
 }
 
 Rect draw(DrawList& list, const Panel& panel, Rect area) {
@@ -323,22 +498,55 @@ void draw(DrawList& list, const ScorePill& pill, Vec2 anchor) {
 
 void draw(DrawList& list, const ScorePill& pill) { draw(list, pill, {list.safe_area().center().x, list.safe_area().y}); }
 
-float measure(const DrawList& list, std::span<const Hint> hints) {
-    float width = 0.0f;
-    for (const Hint& hint : hints) width += keycap_width(list, hint.key) + 10.0f + list.typography().measure(TextStyle::Caption, hint.action) + 28.0f;
-    return hints.empty() ? 0.0f : width - 28.0f;
+namespace {
+
+constexpr float kHintCapGap = 10.0f;
+constexpr float kHintGap = 28.0f;
+
+float hint_width(const DrawList& list, const Hint& hint) {
+    return keycap_width(list, hint.key) + kHintCapGap + list.typography().measure(TextStyle::Caption, hint.action);
 }
 
-float draw(DrawList& list, std::span<const Hint> hints, Vec2 origin) {
+}
+
+float measure(const DrawList& list, std::span<const Hint> hints) {
+    float width = 0.0f;
+    for (const Hint& hint : hints) width += hint_width(list, hint) + kHintGap;
+    return hints.empty() ? 0.0f : width - kHintGap;
+}
+
+int hint_at(const DrawList& list, std::span<const Hint> hints, Vec2 origin, Vec2 at) {
+    float x = origin.x;
+    for (std::size_t i = 0; i < hints.size(); ++i) {
+        const float width = hint_width(list, hints[i]);
+        if (Rect{x - kHintGap * 0.5f, origin.y - 22.0f, width + kHintGap, 44.0f}.contains(at)) return static_cast<int>(i);
+        x += width + kHintGap;
+    }
+    return -1;
+}
+
+float draw(DrawList& list, std::span<const Hint> hints, Vec2 origin, int hover) {
     const Theme& theme = list.theme();
     const Typography& type = list.typography();
     const float baseline = origin.y + type.cap_height(TextStyle::Caption) * 0.5f;
     float x = origin.x;
-    for (const Hint& hint : hints) {
-        x += keycap(list, hint.key, {x, origin.y}) + 10.0f;
-        x += list.text({x, baseline}, TextStyle::Caption, hint.action, theme.muted) + 28.0f;
+    for (std::size_t i = 0; i < hints.size(); ++i) {
+        const bool pointed = static_cast<int>(i) == hover;
+        const float cap = keycap_width(list, hints[i].key);
+        keycap(list, hints[i].key, {x, origin.y});
+        if (pointed) list.outline({x, origin.y - kKeycapHeight * 0.5f, cap, kKeycapHeight}, theme.accent, 2.0f, 8.0f);
+        x += cap + kHintCapGap;
+        x += list.text({x, baseline}, TextStyle::Caption, hints[i].action, pointed ? theme.accent : theme.muted) + kHintGap;
     }
-    return hints.empty() ? 0.0f : x - 28.0f - origin.x;
+    return hints.empty() ? 0.0f : x - kHintGap - origin.x;
+}
+
+void draw(DrawList& list, const Cursor& cursor) {
+    const Theme& theme = list.theme();
+    constexpr float kRadius = 8.0f;
+    list.shadow({cursor.at.x - kRadius, cursor.at.y - kRadius, 2.0f * kRadius, 2.0f * kRadius}, theme.shadow.faded(1.6f), 5.0f, kRadius, 1.5f);
+    list.circle(cursor.at, kRadius, cursor.down ? theme.accent : theme.card.with_alpha(0.92f));
+    list.ring(cursor.at, kRadius, 2.0f, cursor.down ? theme.on_accent : theme.ink.with_alpha(0.75f));
 }
 
 }

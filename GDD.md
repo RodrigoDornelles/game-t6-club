@@ -64,11 +64,21 @@ Once the ball is coming the action button is read as a **chord**, and the arrows
 
 | Chord | Pattern in the table | Notes |
 | --- | --- | --- |
-| tap | `taps(1)` | commits `kChordGap` = 0.16 s after the release, unless another tap follows |
+| tap | `taps(1)` | commits `kChordGap` = 0.16 s after the release, unless another tap follows or the ball does not leave time for one (below) |
 | double tap | `taps(2)` | |
-| triple tap | `taps(3)` | commits at once on the third press |
+| triple tap | `taps(3)` | commits at once on the third press (not on its release) |
 | hold | `hold()` | counts as a hold after `kHoldTime` = 0.18 s; released = commit |
 | arrow + any of the above | `taps(n, Dir::Left)`, `hold(Dir::Down)`, ... | the direction held with the first press (or within 0.15 s before it) |
+
+The chord never waits past what the ball allows. Each stroke has a latest moment to be committed and still be swung to a Perfect contact
+(`latest_commit(move)` in `rally.hpp`: `kQuickest` x its swing time, less the Perfect window), and a person needs at least `kRetap` = 0.09 s
+to tap again. So the controller, which is told the time to contact, commits the taps made so far as soon as another tap could no longer
+arrive before the *next* stroke's latest moment (a tap to a double: about 0.15 s left; a double to a triple: about 0.19 s), and at once on
+a press made when that is already so. A single tap is therefore never late because of the chord wait: it plays like X or Y from about
+0.1 s before the ball on, and a chord started too late degrades to the stroke that still fits (the double tap becomes a push) instead of
+missing. Presses made with the ball far away, and every chord that fits in the time, behave as before. A hold started with less than
+about 0.33 s to the ball cannot charge in time and counts as a tap too. (Measured with a scripted player at 60 fps and +-40 ms of jitter:
+before, A taps pressed less than 0.30 s before the ball never connected; now A push, X and Y connect from 0.10 s, the same window.)
 
 Chords are sequences, never two buttons at once (the joystick's other buttons are not chords). A chord with no stroke of its own falls back to the same count without the direction.
 While a stroke is on its way (the swing) the button does nothing. The count starts when the ball is near, not after the bounce: the
@@ -110,6 +120,22 @@ triple tap and down + double tap, as before. Bots play the dirty strokes by the 
 Holding the action button (after 0.18 s) loads the stroke: the shoulder tenses and rises, the elbow lifts, the paddle is drawn back and the
 player turns side-on, more the longer it is held (full after 0.5 s more). Releasing commits **power**; a longer hold gives a faster ball
 (flight time down to 12 %) with spin from −20 % (a bare hold) to +20 % (fully charged). There is no bonus for pressing early.
+
+### 2.5 Mouse and touch
+
+A pointer is a third way to hold the same action button: `game/gesture.hpp` turns it into taps and holds of the action button and an arrow
+held with them, so the chord rules of 2.2 apply unchanged (it plays Home; Away stays on port 1). A click is a tap, click-click two,
+click-click-click three; down for 0.18 s without moving is a hold, power after the same 0.18 s the button needs; a drag (7 % of the shorter
+side) holds the arrow of its direction for the stroke, and a click after the drag adds a tap. A stroke is sent 0.25 s after the last
+click or drag so that the next click can join it (the cost of reading a chord from a pointer; the controller adds its own 0.16 s).
+
+| Gesture | Stroke |
+| --- | --- |
+| click / click-click / click-click-click | push / snap / killer |
+| press and hold | power |
+| drag down / drag down then click | block / drop |
+| drag up / drag up then click | counter / rocket |
+| drag left or right / then click | angle / curl |
 
 ## 3. The strokes
 

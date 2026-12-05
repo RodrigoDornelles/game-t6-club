@@ -13,16 +13,11 @@ namespace {
 
 using ui::Rect;
 
-constexpr std::array<std::string_view, 2> kComboTabs{"Remote", "Joystick"};
-
-// GDD 2.2: what the timing of a chord asks of the player.
-constexpr std::array<std::string_view, 3> kTimingBasics{
-    "Start a stroke as soon as the ball is coming back to you; pressing early costs nothing, the swing waits for the ball.",
-    "Hold the arrow before the first press. Taps count together when they follow within about a fifth of a second.",
-    "A hold loads the stroke and plays it on release, or by itself as the ball arrives: the longer, the faster.",
-};
-
 constexpr float kColumnGap = 56.0f;
+constexpr int kMaxColumns = 3;
+constexpr float kNarrowestColumn = 320.0f;
+constexpr float kNotesTitle = 26.0f;
+constexpr float kTabGlide = 0.12f;
 constexpr float kScrollStep = 84.0f;
 constexpr float kScrollEase = 14.0f;
 constexpr float kSectionGap = 26.0f;
@@ -31,7 +26,12 @@ constexpr int kFadeBands = 6;
 constexpr float kFadeBand = 4.0f;
 constexpr std::string_view kMissingCredits = "Credits\nCredits.txt was not found next to the content file.";
 
-float column_of(std::span<const ui::KeyValue> rows, Rect area, ui::DrawList& list) { return ui::draw(list, ui::Table{rows}, area); }
+float notes_height(const ui::DrawList& list, const ComboPage& page, float width) {
+    if (page.notes.empty()) return 0.0f;
+    float height = kNotesTitle;
+    for (std::string_view note : page.notes) height += list.typography().wrapped_height(ui::TextStyle::Caption, note, width);
+    return height;
+}
 
 float measure_section(const ui::DrawList& list, const CreditSection& section, float width) {
     const ui::Typography& type = list.typography();
@@ -50,31 +50,48 @@ void run_combos(App& app, const ui::NavInput& in, ui::DrawList& list) {
         pop(app);
         return;
     }
-    const int step = in.horizontal() + static_cast<int>(in.next) - static_cast<int>(in.previous);
-    if (step != 0) state.tab = (state.tab + step + 2) % 2;
-    app.focus.update(1, app.dt, theme.focus_time);
-    state.shown_tab = ui::approach(state.shown_tab, static_cast<float>(state.tab), app.dt, 0.2f);
-
+    const int pages = static_cast<int>(kComboPages);
     const Rect window = window_area(list);
+    const ComboPage& shown = app.book.pages[static_cast<std::size_t>(state.tab)];
     list.scrim(theme.veil.faded(0.8f));
-    const Rect content = ui::draw(list, ui::Panel{"Combos", "Hold the arrow, then press the button."}, window);
-    ui::draw(list, ui::Tabs{kComboTabs, ui::smooth(state.shown_tab)}, content.top_slice(ui::kTabsHeight), app.focus.emphasis(0));
+    const Rect content = ui::draw(list, ui::Panel{"Controls", shown.summary}, window);
+    const Rect tab_bar = content.top_slice(ui::kTabsHeight);
+    const ui::Tabs tabs{app.book.tabs, state.shown_tab};
 
-    const std::span<const ui::KeyValue> rows = state.tab == 0 ? std::span<const ui::KeyValue>{app.book.remote} : std::span<const ui::KeyValue>{app.book.joystick};
-    const Rect table = content.below(ui::kTabsHeight + 10.0f);
-    const Rect left = table.column(0, 2, kColumnGap);
-    const Rect right = table.column(1, 2, kColumnGap);
-    const std::size_t half = (rows.size() + 1) / 2;
-    column_of(rows.first(half), left, list);
-    column_of(rows.subspan(half), right, list);
+    const std::array<Rect, 1> items{tab_bar};
+    const int step = in.horizontal() + static_cast<int>(in.next) - static_cast<int>(in.previous);
+    const int tapped = navigate(app, items, ui::Dir::None, in) == 0 && in.pointer.tapped() ? ui::tab_at(list, tabs, tab_bar, in.pointer.at) : -1;
+    if (step != 0) state.tab = (state.tab + step + pages) % pages;
+    if (tapped >= 0) state.tab = tapped;
+    state.shown_tab = ui::approach(state.shown_tab, static_cast<float>(state.tab), app.dt, kTabGlide);
+    ui::draw(list, ui::Tabs{app.book.tabs, state.shown_tab}, tab_bar, app.focus.emphasis(0));
 
-    const Rect timing = content.bottom_slice(112.0f);
-    list.text({timing.x, timing.y + 14.0f}, ui::TextStyle::Label, "TIMING", theme.accent);
-    float y = timing.y + 26.0f;
-    for (std::string_view line : kTimingBasics) y += list.paragraph({timing.x, y, timing.w, 48.0f}, ui::TextStyle::Caption, line, theme.ink_soft);
+    const ComboPage& page = app.book.pages[static_cast<std::size_t>(state.tab)];
+    const Rect body = content.below(ui::kTabsHeight + 10.0f);
+    const float notes = notes_height(list, page, body.w);
+    // Columns are added until the rows fit above the notes, so every tab can list every stroke in the same order.
+    const float room = body.h - notes - 8.0f;
+    int columns = 1;
+    while (columns < kMaxColumns && body.w / static_cast<float>(columns + 1) >= kNarrowestColumn &&
+           static_cast<float>((page.rows.size() + static_cast<std::size_t>(columns) - 1) / static_cast<std::size_t>(columns)) * ui::kTableRowHeight > room) {
+        ++columns;
+    }
+    const std::size_t per_column = (page.rows.size() + static_cast<std::size_t>(columns) - 1) / static_cast<std::size_t>(columns);
+    const std::span<const ui::KeyValue> rows{page.rows};
+    for (int c = 0; c < columns; ++c) {
+        const std::size_t first = std::min(rows.size(), per_column * static_cast<std::size_t>(c));
+        ui::draw(list, ui::Table{rows.subspan(first, std::min(per_column, rows.size() - first))}, body.column(c, columns, kColumnGap));
+    }
+
+    if (notes > 0.0f) {
+        const Rect area = body.bottom_slice(notes);
+        list.text({area.x, area.y + 14.0f}, ui::TextStyle::Label, page.notes_title, theme.accent);
+        float y = area.y + kNotesTitle;
+        for (std::string_view note : page.notes) y += list.paragraph({area.x, y, area.w, area.bottom() - y}, ui::TextStyle::Caption, note, theme.ink_soft);
+    }
 
     constexpr std::array<ui::Hint, 2> hints{{{"←→", "Switch tab"}, kBackHint}};
-    hint_bar(list, hints, list.safe_area().x);
+    if (hint_bar(list, hints, in.pointer, window.x) == kBackHint.key) pop(app);
 }
 
 void enter_credits(App& app) {
@@ -93,8 +110,7 @@ void run_credits(App& app, const ui::NavInput& in, ui::DrawList& list) {
         return;
     }
 
-    const Rect safe = list.safe_area();
-    const Rect window = window_area(list).inset((window_area(list).w - kCreditsWidth) * 0.5f, 0.0f);
+    const Rect window = window_area(list).inset(std::max(0.0f, (window_area(list).w - kCreditsWidth) * 0.5f), 0.0f);
     list.scrim(theme.veil.faded(0.8f));
     const Rect view = ui::draw(list, ui::Panel{"Credits", {}}, window);
     const Rect text = view.left_slice(view.w - 22.0f);
@@ -109,7 +125,9 @@ void run_credits(App& app, const ui::NavInput& in, ui::DrawList& list) {
         state.measured = true;
     }
     const float limit = std::max(0.0f, state.total - kSectionGap - view.h);
-    state.scroll = std::clamp(state.scroll + kScrollStep * static_cast<float>(in.vertical()), 0.0f, limit);
+    const float dragged = in.pointer.down && in.pointer.dragged ? -in.pointer.delta.y : 0.0f;
+    state.scroll = std::clamp(state.scroll + kScrollStep * (static_cast<float>(in.vertical()) + in.pointer.wheel) + dragged, 0.0f, limit);
+    if (dragged != 0.0f) state.shown_scroll = state.scroll;
     state.shown_scroll += (state.scroll - state.shown_scroll) * std::min(1.0f, app.dt * kScrollEase);
 
     list.push_clip(view.inset(-8.0f, 0.0f));
@@ -142,7 +160,7 @@ void run_credits(App& app, const ui::NavInput& in, ui::DrawList& list) {
     }
 
     constexpr std::array<ui::Hint, 2> hints{{{"↑↓", "Scroll"}, kBackHint}};
-    hint_bar(list, hints, safe.x);
+    if (hint_bar(list, hints, in.pointer, window.x) == kBackHint.key) pop(app);
 }
 
 }

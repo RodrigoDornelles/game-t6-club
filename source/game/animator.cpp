@@ -538,7 +538,7 @@ void Animator::update(const Skeleton& skeleton, const Rig& rig, const Rally& ral
             params[i].follow *= kSkirtSoftness;
         }
     }
-    for (std::size_t i = 0; i < soft_.size(); ++i) {
+    for (std::size_t i = 0; i < soft_.size() && bounce_; ++i) {
         soft_[i].update(i < 2 ? chest_push : pelvis_push, params[i], dt);
         posture.soft[i] = soft_[i].offset() * kUnit;
     }
@@ -560,6 +560,7 @@ void Animator::update(const Skeleton& skeleton, const Rig& rig, const Rally& ral
             worn.spin = facing() - last_facing_;
             if (worn.shift.length() > 0.5f) skirt_.reset();
         }
+        if (!bounce_) skirt_.reset();
         skirt_.update(worn, dt);
     }
     last_body_ = body();

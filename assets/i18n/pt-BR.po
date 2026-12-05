@@ -1,0 +1,467 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: T6 Club\n"
+"Language: pt-BR\n"
+"Language-Name: Português (Brasil)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Graphics"
+msgstr "Gráficos"
+
+msgid "Audio"
+msgstr "Áudio"
+
+msgid "Shadows"
+msgstr "Sombras"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "Low"
+msgstr "Baixa"
+
+msgid "Medium"
+msgstr "Média"
+
+msgid "High"
+msgstr "Alta"
+
+msgid "On"
+msgstr "Ligado"
+
+msgid "Lightest."
+msgstr "A mais leve."
+
+msgid "A soft spot under each player."
+msgstr "Uma mancha suave sob cada jogador."
+
+msgid "Real shadows. Heaviest."
+msgstr "Sombras reais. A mais pesada."
+
+msgid "Models"
+msgstr "Modelos"
+
+msgid "Textures"
+msgstr "Texturas"
+
+msgid "Bounce physics"
+msgstr "Física de balanço"
+
+msgid "Rigid bodies. Lightest."
+msgstr "Corpos rígidos. A mais leve."
+
+msgid "Bust, glutes and skirt move."
+msgstr "Busto, glúteos e saia se mexem."
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Classic"
+msgstr "Clássica"
+
+msgid "Rock"
+msgstr ""
+
+msgid "Master volume"
+msgstr "Volume geral"
+
+msgid "Music volume"
+msgstr "Volume da música"
+
+msgid "Effects volume"
+msgstr "Volume dos efeitos"
+
+msgid "Shoes volume"
+msgstr "Volume dos tênis"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Sound is not in yet. Your levels are kept for when it is."
+msgstr "O som ainda não chegou. Seus níveis ficam guardados para quando chegar."
+
+msgid "Change"
+msgstr "Mudar"
+
+msgid "Options"
+msgstr "Opções"
+
+msgid "Kept between sessions."
+msgstr "Guardadas entre as sessões."
+
+msgid "Remote"
+msgstr "Controle"
+
+msgid "Joystick"
+msgstr ""
+
+msgid "Touch"
+msgstr "Toque"
+
+msgid "joystick only"
+msgstr "só no joystick"
+
+msgid "Left stick"
+msgstr "Analógico esquerdo"
+
+msgid "Jump"
+msgstr "Pular"
+
+msgid "Dirty stroke"
+msgstr "Golpe sujo"
+
+msgid "R1 + stroke"
+msgstr "R1 + golpe"
+
+msgid "Camera"
+msgstr "Câmera"
+
+msgid "Right stick"
+msgstr "Analógico direito"
+
+msgid "Camera zoom"
+msgstr "Zoom da câmera"
+
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "Look around"
+msgstr "Olhar em volta"
+
+msgid "A mouse works the same: click, hold, drag."
+msgstr "O mouse funciona igual: clicar, segurar, arrastar."
+
+msgid "The drag is the arrow; a stroke plays once the pointer rests."
+msgstr "O arrasto é a seta; o golpe sai quando o ponteiro para."
+
+msgid "hold"
+msgstr "segure"
+
+msgid "Hold"
+msgstr "Segurar"
+
+msgid "Drag"
+msgstr "Arrastar"
+
+msgid "Tap"
+msgstr "Toque"
+
+msgid "The arrow held at the first tap picks the stroke."
+msgstr "A seta segurada no primeiro toque escolhe o golpe."
+
+msgid "Taps within {0} s chain; a third plays at once."
+msgstr "Toques em até {0} s se encadeiam; o terceiro joga na hora."
+
+msgid "Held {0} s it loads, full in {1} s more; release plays it."
+msgstr "Segurado por {0} s ele carrega, e fica cheio em mais {1} s; soltar joga."
+
+msgid "Strokes play only once the ball is coming back to you."
+msgstr "Os golpes só saem quando a bola está voltando para você."
+
+msgid "Arrow first, then tap or hold OK."
+msgstr "Primeiro a seta, depois toque ou segure OK."
+
+msgid "TIMING"
+msgstr "TEMPO"
+
+msgid "The quickest button for every stroke."
+msgstr "O botão mais rápido para cada golpe."
+
+msgid "Everything else on the pad."
+msgstr "Todo o resto do controle."
+
+msgid "X and Y play at once; B winds up and plays on release."
+msgstr "X e Y jogam na hora; B carrega e joga ao soltar."
+
+msgid "Tap, hold or drag anywhere on the screen."
+msgstr "Toque, segure ou arraste em qualquer lugar da tela."
+
+msgid "GOOD TO KNOW"
+msgstr "BOM SABER"
+
+msgid "Controls"
+msgstr "Controles"
+
+msgid "Switch tab"
+msgstr "Trocar aba"
+
+msgid "Credits"
+msgstr "Créditos"
+
+msgid "Scroll"
+msgstr "Rolar"
+
+msgid "Game point"
+msgstr "Ponto de game"
+
+msgid "Match point"
+msgstr "Ponto de partida"
+
+msgid "Game to {0} · {1} – {2}"
+msgstr "Game para {0} · {1} – {2}"
+
+msgid "{0} · {1}"
+msgstr ""
+
+msgid "Orbit"
+msgstr "Girar"
+
+msgid "Zoom"
+msgstr ""
+
+msgid "Done"
+msgstr "Pronto"
+
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Play a match"
+msgstr "Jogar uma partida"
+
+msgid "Customize"
+msgstr "Personalizar"
+
+msgid "Body and outfit"
+msgstr "Corpo e roupa"
+
+msgid "Graphics and physics"
+msgstr "Gráficos e física"
+
+msgid "Who made this"
+msgstr "Quem fez isto"
+
+msgid "Multiplayer is not available yet"
+msgstr "O multijogador ainda não está disponível"
+
+msgid "1P vs 2P"
+msgstr ""
+
+msgid "Two players, one screen"
+msgstr "Dois jogadores, uma tela"
+
+msgid "1P vs CPU"
+msgstr ""
+
+msgid "You against the club"
+msgstr "Você contra o clube"
+
+msgid "CPU vs CPU"
+msgstr ""
+
+msgid "Sit back and watch"
+msgstr "Relaxe e assista"
+
+msgid "Multiplayer"
+msgstr "Multijogador"
+
+msgid "Coming soon"
+msgstr "Em breve"
+
+msgid "The Tidy Tactical\nTable Tennis TV Club"
+msgstr ""
+
+msgid "Spin, placement and a little patience."
+msgstr "Efeito, colocação e um pouco de paciência."
+
+msgid "Choose who plays."
+msgstr "Escolha quem joga."
+
+msgid "Best of 3"
+msgstr "Melhor de 3"
+
+msgid "Best of 5"
+msgstr "Melhor de 5"
+
+msgid "Best of {0}"
+msgstr "Melhor de {0}"
+
+msgid "Match setup"
+msgstr "Configurar partida"
+
+msgid "Match length"
+msgstr "Duração da partida"
+
+msgid "Play"
+msgstr "Jogar"
+
+msgid "Resume"
+msgstr "Continuar"
+
+msgid "Quit to title"
+msgstr "Sair para o título"
+
+msgid "Paused"
+msgstr "Pausado"
+
+msgid "{0} wins"
+msgstr "{0} venceu"
+
+msgid "Last game {0} – {1}"
+msgstr "Último game {0} – {1}"
+
+msgid "Rematch"
+msgstr "Revanche"
+
+msgid "Menu"
+msgstr ""
+
+msgid "Player 1"
+msgstr "Jogador 1"
+
+msgid "Player 2"
+msgstr "Jogador 2"
+
+msgid "Body"
+msgstr "Corpo"
+
+msgid "Outfit"
+msgstr "Roupa"
+
+msgid "Silhouette"
+msgstr "Silhueta"
+
+msgid "Bust"
+msgstr "Busto"
+
+msgid "Glutes"
+msgstr "Glúteos"
+
+msgid "Adjust"
+msgstr "Ajustar"
+
+msgid "Player"
+msgstr "Jogador"
+
+msgid "Rotate"
+msgstr "Girar"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "Feminine"
+msgstr "Feminino"
+
+msgid "Masculine"
+msgstr "Masculino"
+
+msgid "Bottom"
+msgstr "Parte de baixo"
+
+msgid "Skirt"
+msgstr "Saia"
+
+msgid "Shorts"
+msgstr "Short"
+
+msgid "Number"
+msgstr "Número"
+
+msgid "Clothes"
+msgstr "Roupas"
+
+msgid "Hold ← or →"
+msgstr "Segure ← ou →"
+
+msgid "Reset"
+msgstr "Redefinir"
+
+msgid "Select"
+msgstr "Selecionar"
+
+msgid "Back"
+msgstr "Voltar"
+
+msgid "‹  Back"
+msgstr "‹  Voltar"
+
+msgid "CPU 1"
+msgstr ""
+
+msgid "CPU 2"
+msgstr ""
+
+msgid "Broadcast"
+msgstr "Transmissão"
+
+msgid "Behind"
+msgstr "Atrás"
+
+msgid "Side"
+msgstr "Lateral"
+
+msgid "Court"
+msgstr "Quadra"
+
+msgid "Free"
+msgstr "Livre"
+
+msgid "First person"
+msgstr "Primeira pessoa"
+
+msgid "Overhead"
+msgstr "Por cima"
+
+msgid "Push"
+msgstr "Empurrar"
+
+msgid "Power"
+msgstr "Potência"
+
+msgid "Snap"
+msgstr "Estalo"
+
+msgid "Killer"
+msgstr "Assassina"
+
+msgid "Angle left"
+msgstr "Ângulo esquerdo"
+
+msgid "Angle right"
+msgstr "Ângulo direito"
+
+msgid "Counter"
+msgstr "Contra-ataque"
+
+msgid "Block"
+msgstr "Bloqueio"
+
+msgid "Drop"
+msgstr "Deixadinha"
+
+msgid "Rocket"
+msgstr "Foguete"
+
+msgid "Curl left"
+msgstr "Efeito esquerdo"
+
+msgid "Curl right"
+msgstr "Efeito direito"
+
+msgid "Slice left"
+msgstr "Corte esquerdo"
+
+msgid "Slice right"
+msgstr "Corte direito"
+
+msgid "Pest"
+msgstr "Praga"
+
+msgid "First to 2 games"
+msgstr "Primeiro a 2 games"
+
+msgid "First to 3 games"
+msgstr "Primeiro a 3 games"
+
+msgid "MATCH LENGTH"
+msgstr "DURAÇÃO DA PARTIDA"
+
+msgid "Extra"
+msgstr "Extras"
+
+msgid "Where you stand"
+msgstr "Onde você fica"
+
+msgid "What the sticks and the other buttons do."
+msgstr "O que os analógicos e os outros botões fazem."
+

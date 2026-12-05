@@ -30,6 +30,7 @@ public:
     const Pose& pose() const { return pose_; }
     const SkirtShape& skirt() const { return skirt_.shape(); }
     bool wearing_skirt() const { return skirt_on_; }
+    void bounce(bool on) { bounce_ = on; }
     void wear_skirt(bool on) {
         if (on && !skirt_on_) skirt_.reset();
         skirt_on_ = on;
@@ -133,6 +134,7 @@ private:
     base::Vec3 last_body_;
     float last_facing_ = 0.0f;
     std::array<SpringPoint, 4> soft_;
+    bool bounce_ = true;
     base::Vec3 chest_acceleration_;
     base::Vec3 pelvis_acceleration_;
     std::array<base::Vec3, 3> chest_history_;

@@ -7,6 +7,7 @@
 #include "game/behavior/controller.hpp"
 #include "game/behavior/damped.hpp"
 #include "game/camera_rig.hpp"
+#include "game/gesture.hpp"
 #include "game/input.hpp"
 #include "game/key_repeat.hpp"
 #include "game/lineup.hpp"
@@ -56,8 +57,18 @@ public:
     // leaves the room, which the caller follows with restart(). It restarts the match and so loses its score and flow: open it only where
     // no match is worth keeping (from the title).
     void fitting_room(std::optional<Side> side);
+    // The room keeps the character off to one side so a menu can sit beside it; with the menu gone the camera glides to the middle.
+    void centre_room(bool centred) { fitting_shift_goal_ = centred ? 0.0f : kRoomShiftAside; }
+    static constexpr float kRoomShiftAside = 0.95f;
 
     void set_camera(CameraStyle style) { camera_.set_style(style); }
+    // Width over height of the picture, whenever it is known or changes: the cameras keep the table and both players in frame at any
+    // shape, and the pointer's gestures measure their distances against the shorter side.
+    void set_aspect(float aspect);
+    void set_bounce(bool on) {
+        for (Animator& animator : animators_) animator.bounce(on);
+    }
+    float aspect() const { return camera_.aspect(); }
     CameraStyle camera() const { return camera_.style(); }
     Tuning tuning() const { return tuning_; }
     const Rally& rally() const { return rally_; }
@@ -71,6 +82,7 @@ private:
     void apply_lineup();
     void tune(const Input& input, float dt);
     void drive(const Input& input, float dt);
+    base::Vec3 eye() const;
     void advance(float dt);
     void animate(float dt);
     void award();
@@ -86,11 +98,13 @@ private:
     std::array<bool, 2> release_first_{};
     std::array<Animator, 2> animators_;
     CameraRig camera_;
+    Gesture gesture_;
     OrbitCamera fitting_camera_;
     Damped<base::Vec3> fitting_focus_;
     std::array<KeyRepeat, 4> repeats_;
     bool fitting_ = false;
     float fitting_shift_ = 0.0f;
+    float fitting_shift_goal_ = 0.0f;
     Input previous_;
     Tuning tuning_;
     Scene scene_;
