@@ -1,0 +1,21 @@
+# body is a starting preset: masculine | feminine
+# skin: skater-masculine | tank-feminine
+home=masculine
+home.skin=skater-masculine
+away=feminine
+away.skin=tank-feminine
+
+# any trait overrides the preset for that player; 0 is the authored mesh, positive grows the feminine side and negative the masculine one
+# silhouette: slimmer waist, wider hips, narrower shoulders (negative: broad shoulders, thicker waist) | arms: thinner arms (negative: heavier)
+# bust: breast (negative: pectoral) | glutes: seat and thighs (negative: the whole leg fills out) | legs: thigh girth (negative thinner)
+away.bust=1.0
+away.silhouette=0.7
+away.glutes=1.0
+
+home.bust=-2
+home.silhouette=-2
+home.arms=-2
+home.glutes=-2
+# skirt=on|off overrides the preset (the feminine one wears it); SELECT toggles it live
+away.skirt=on
+home.skirt=off
