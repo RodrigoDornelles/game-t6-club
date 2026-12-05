@@ -80,7 +80,7 @@ float left_of(Side side) { return side == Side::Home ? 1.0f : -1.0f; }
 
 }
 
-Rally::Rally(const Court& court) : court_{court} {
+void Rally::roll_characters() {
     for (std::size_t i = 0; i < 2; ++i) {
         personality_[i] = 0.2f + 0.6f * random();
         aggression_[i] = personality_[i];
@@ -88,6 +88,16 @@ Rally::Rally(const Court& court) : court_{court} {
         fairplay_[i] = honesty_[i];
         tendency_[i] = {(random() - 0.5f) * 0.9f, (random() - 0.4f) * 0.6f};
     }
+}
+
+void Rally::reseed(unsigned seed) {
+    seed_ = seed * 2654435761u ^ kDefaultSeed;
+    if (seed_ == 0) seed_ = kDefaultSeed;
+    roll_characters();
+}
+
+Rally::Rally(const Court& court) : court_{court} {
+    roll_characters();
     planned_ = kPlays[plays_++ % kPlays.size()];
     serve_ready();
 }
@@ -404,7 +414,14 @@ void Rally::finish_point() {
     drift_moods();
     phase_ = Phase::Resting;
     countdown_ = kRestTime;
+    point_winner_ = fault_ ? receiver_ : opposite(receiver_);
     ++points_;
+}
+
+void Rally::restart(Side server) {
+    server_ = server;
+    halted_ = false;
+    serve_ready();
 }
 
 void Rally::body_hit() {
@@ -812,10 +829,7 @@ void Rally::update(float dt) {
             if (swing.age >= swing.duration) swing = {};
         }
         countdown_ -= dt;
-        if (countdown_ <= 0.0f) {
-            server_ = opposite(server_);
-            serve_ready();
-        }
+        if (countdown_ <= 0.0f && !halted_) serve_ready();
     }
     predict();
 }

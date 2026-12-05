@@ -23,6 +23,11 @@ public:
 
     void aim(const base::Vec3& focus) { focus_ = focus; }
 
+    const base::Vec3& focus() const { return focus_; }
+    float yaw() const { return yaw_; }
+    float pitch() const { return pitch_; }
+    float distance() const { return distance_; }
+
     void allow_distance(float nearest, float farthest) {
         min_distance_ = nearest;
         max_distance_ = farthest;

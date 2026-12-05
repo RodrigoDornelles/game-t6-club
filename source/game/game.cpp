@@ -12,13 +12,15 @@ using base::Vec3;
 
 constexpr bool pressed(bool now, bool before) { return now && !before; }
 
-constexpr Dir direction_of(const Input& input) {
-    if (input.dpad_up) return Dir::Up;
-    if (input.dpad_down) return Dir::Down;
-    if (input.dpad_left) return Dir::Left;
-    if (input.dpad_right) return Dir::Right;
+constexpr Dir direction_of(const PadState& pad) {
+    if (pad.dpad_up) return Dir::Up;
+    if (pad.dpad_down) return Dir::Down;
+    if (pad.dpad_left) return Dir::Left;
+    if (pad.dpad_right) return Dir::Right;
     return Dir::None;
 }
+
+constexpr bool strokes(const PadState& pad) { return pad.action || pad.strong || pad.light || pad.block || pad.jump; }
 
 constexpr float kTuningStep = 0.05f;
 constexpr float kAggressionStep = 0.1f;
@@ -27,7 +29,10 @@ constexpr float kFittingFocusHeight = 0.52f * kStandingHeight;
 constexpr float kFittingFocusStiffness = 7.0f;
 constexpr float kFittingPitch = 0.12f;
 constexpr float kFittingTurn = 0.9f;
-constexpr float kFittingDistance = 2.6f;
+constexpr float kFittingDistance = 3.1f;
+// The menu's fitting room stands further back and moves the character to the left third of the screen, clear of the panel on the right.
+constexpr float kRoomDistance = 3.4f;
+constexpr float kRoomShift = 0.95f;
 constexpr float kFittingNearest = 0.8f;
 constexpr float kFittingFarthest = 5.0f;
 
@@ -35,11 +40,12 @@ Vec3 focus_of(const Mat4& placement) { return {placement.m[12], placement.m[13] 
 
 }
 
-Game::Game(Match match, Skeleton skeleton)
+Game::Game(Match match, Skeleton skeleton, Lineup lineup)
     : match_{match},
       skeleton_{std::move(skeleton)},
       rig_{find_rig(skeleton_)},
       rally_{match_.court()},
+      lineup_{lineup},
       animators_{Animator{Side::Home, match_.court()}, Animator{Side::Away, match_.court()}} {
     scene_.sun = Vec3{0.35f, 0.85f, 0.40f}.normalized();
     scene_.sky = {0.60f, 0.74f, 0.86f};
@@ -48,7 +54,43 @@ Game::Game(Match match, Skeleton skeleton)
     scene_.camera.far_plane = 40.0f;
     scene_.props.reserve(12);
     fitting_camera_.allow_distance(kFittingNearest, kFittingFarthest);
+    apply_lineup();
     compose();
+}
+
+void Game::apply_lineup() {
+    for (Side side : kSides) {
+        const std::size_t i = index_of(side);
+        rally_.set_control(side, lineup_.human(side) ? Control::Human : Control::Bot);
+        rally_.set_charge(side, false, 0.0f);
+        controllers_[i] = Controller{};
+        release_first_[i] = true;
+    }
+    if (!lineup_.spectating()) fitting_ = false;
+}
+
+void Game::restart(Lineup lineup, unsigned best_of, unsigned seed) {
+    lineup_ = lineup;
+    if (seed != 0) rally_.reseed(seed);
+    score_ = Score{best_of};
+    flow_ = Flow::Playing;
+    apply_lineup();
+    rally_.restart(score_.server());
+}
+
+void Game::set_lineup(Lineup lineup) {
+    lineup_ = lineup;
+    apply_lineup();
+}
+
+void Game::pause() {
+    if (flow_ == Flow::Playing) flow_ = Flow::Paused;
+}
+
+void Game::resume() {
+    if (flow_ != Flow::Paused) return;
+    flow_ = Flow::Playing;
+    apply_lineup();
 }
 
 void Game::fit(Side side) {
@@ -56,12 +98,29 @@ void Game::fit(Side side) {
         fitting_ = false;
         return;
     }
+    frame(side, kFittingDistance, 0.0f);
+}
+
+void Game::frame(Side side, float distance, float shift) {
     fitting_ = true;
+    fitting_shift_ = shift;
     tuning_.side = side;
-    rally_.set_control(Side::Home, Control::Bot);
     const Mat4 placement = animators_[index_of(side)].placement();
     fitting_focus_.snap(focus_of(placement));
-    fitting_camera_.frame(fitting_focus_.value(), std::atan2(placement.m[8], placement.m[10]) + kFittingTurn, kFittingPitch, kFittingDistance);
+    fitting_camera_.frame(fitting_focus_.value(), std::atan2(placement.m[8], placement.m[10]) + kFittingTurn, kFittingPitch, distance);
+}
+
+void Game::fitting_room(std::optional<Side> side) {
+    if (!side) {
+        fitting_ = false;
+        return;
+    }
+    if (!fitting_) {
+        restart(Lineup::cpu_vs_cpu());
+        rally_.relax();
+        pause();
+    }
+    frame(*side, kRoomDistance, kRoomShift);
 }
 
 void Game::nudge(Trait trait, float direction) {
@@ -71,7 +130,8 @@ void Game::nudge(Trait trait, float direction) {
     match_.reshape(tuning_.side, shape);
 }
 
-void Game::update(const Input& input, float dt) {
+// The preview scene, only when nobody is playing: the pad buttons that tune a body are the ones a human plays with.
+void Game::tune(const Input& input, float dt) {
     if (pressed(input.fit_home, previous_.fit_home)) fit(Side::Home);
     if (pressed(input.fit_away, previous_.fit_away)) fit(Side::Away);
     if (fitting_) {
@@ -82,54 +142,92 @@ void Game::update(const Input& input, float dt) {
                 nudge(trait, input.adjust[i]);
             }
         }
-    } else if (pressed(input.toggle_human, previous_.toggle_human)) {
-        rally_.set_control(Side::Home, rally_.control(Side::Home) == Control::Bot ? Control::Human : Control::Bot);
-    } else if (rally_.control(Side::Home) == Control::Bot && pressed(input.attack, previous_.attack)) {
-        rally_.set_control(Side::Home, Control::Human);
-        takeover_held_ = true;
+    } else {
+        for (Side side : kSides) {
+            const bool now = side == Side::Home ? input.pick_home_skin : input.pick_away_skin;
+            const bool before = side == Side::Home ? previous_.pick_home_skin : previous_.pick_away_skin;
+            if (pressed(now, before)) match_.pick_skin(side, next(match_.player(side).appearance.skin));
+        }
+        if (pressed(input.tune_next_player, previous_.tune_next_player)) tuning_.side = opposite(tuning_.side);
+        if (pressed(input.tune_next_trait, previous_.tune_next_trait)) tuning_.trait = next(tuning_.trait);
+        const float direction = static_cast<float>(pressed(input.tune_up, previous_.tune_up)) - static_cast<float>(pressed(input.tune_down, previous_.tune_down));
+        if (direction != 0.0f) nudge(tuning_.trait, direction);
     }
-    if (!input.attack) takeover_held_ = false;
-    const bool human = rally_.control(Side::Home) == Control::Human;
-    if (human) {
-        const Command command = controller_.update({input.attack && !takeover_held_, direction_of(input), input.move_x, input.move_y, input.strong, input.light, input.block, input.jump, input.malice}, rally_.window(Side::Home), dt);
-        if (command.jump) rally_.jump(Side::Home);
-        if (command.commit) rally_.commit(Side::Home, command.chord, command.charge);
-        rally_.set_charge(Side::Home, command.charging, command.charge, command.charge_chord, command.restless);
-        rally_.set_tendency(Side::Home, command.tendency_x, command.tendency_z);
-    }
-    const bool pad_tuning = !human && !fitting_;
-    for (Side side : kSides) {
-        if (!pad_tuning) continue;
-        const bool now = side == Side::Home ? input.pick_home_skin : input.pick_away_skin;
-        const bool before = side == Side::Home ? previous_.pick_home_skin : previous_.pick_away_skin;
-        if (pressed(now, before)) match_.pick_skin(side, next(match_.player(side).appearance.skin));
-    }
-
     const float push = static_cast<float>(pressed(input.aggression_up, previous_.aggression_up)) - static_cast<float>(pressed(input.aggression_down, previous_.aggression_down));
     if (push != 0.0f) rally_.set_aggression(tuning_.side, std::round((rally_.aggression(tuning_.side) + push * kAggressionStep) / kAggressionStep) * kAggressionStep);
     if (pressed(input.toggle_skirt, previous_.toggle_skirt)) match_.toggle_skirt(Side::Away);
-    for (Side side : kSides) animators_[index_of(side)].wear_skirt(match_.player(side).appearance.skirt);
-    if (pad_tuning && pressed(input.tune_next_player, previous_.tune_next_player)) tuning_.side = opposite(tuning_.side);
-    if (pad_tuning && pressed(input.tune_next_trait, previous_.tune_next_trait)) tuning_.trait = next(tuning_.trait);
-    const float direction = pad_tuning ? static_cast<float>(pressed(input.tune_up, previous_.tune_up)) - static_cast<float>(pressed(input.tune_down, previous_.tune_down)) : 0.0f;
-    if (direction != 0.0f) nudge(tuning_.trait, direction);
+}
+
+// A button already down when the controller was handed over (a menu item confirmed with it) is ignored until it is let go.
+void Game::drive(const Input& input, float dt) {
+    for (Side side : kSides) {
+        if (!lineup_.human(side)) continue;
+        const std::size_t i = index_of(side);
+        const PadState& pad = input.pads[Lineup::port_of(side)];
+        if (!strokes(pad)) release_first_[i] = false;
+        const bool live = !release_first_[i];
+        const Pad played{pad.action && live, direction_of(pad), pad.stick_x, pad.stick_y, pad.strong && live, pad.light && live, pad.block && live, pad.jump && live, pad.malice};
+        const Command command = controllers_[i].update(played, rally_.window(side), dt);
+        if (command.jump) rally_.jump(side);
+        if (command.commit) rally_.commit(side, command.chord, command.charge);
+        rally_.set_charge(side, command.charging, command.charge, command.charge_chord, command.restless);
+        rally_.set_tendency(side, command.tendency_x, command.tendency_z);
+    }
+}
+
+void Game::award() {
+    score_.point_to(rally_.point_winner());
+    rally_.set_server(score_.server());
+    if (!score_.finished()) return;
+    flow_ = Flow::Finished;
+    rally_.halt(true);
+    for (Side side : kSides) rally_.set_charge(side, false, 0.0f);
+}
+
+void Game::advance(float dt) {
+    const unsigned points = rally_.points();
+    rally_.update(dt);
+    if (rally_.points() != points) award();
+    animate(dt);
+}
+
+void Game::animate(float dt) {
+    if (!rig_) return;
+    for (Side side : kSides) animators_[index_of(side)].update(skeleton_, *rig_, rally_, match_.player(side).appearance.shape, dt);
+}
+
+void Game::update(const Input& input, float dt) {
+    const bool playing = flow_ == Flow::Playing;
+    if (playing && lineup_.spectating()) tune(input, dt);
+    if (playing) drive(input, dt);
     previous_ = input;
 
-    const float pad_x = static_cast<float>(input.dpad_right) - static_cast<float>(input.dpad_left);
-    const float pad_y = static_cast<float>(input.dpad_up) - static_cast<float>(input.dpad_down);
-    OrbitCamera& camera = fitting_ ? fitting_camera_ : camera_;
-    if (fitting_) fitting_camera_.aim(fitting_focus_.update(focus_of(animators_[index_of(tuning_.side)].placement()), kFittingFocusStiffness, dt));
-    camera.steer(human ? input.orbit : base::clamp(input.orbit + input.move_x + pad_x, -1.0f, 1.0f), human ? input.tilt : base::clamp(input.tilt + input.move_y + pad_y, -1.0f, 1.0f), input.zoom, dt);
+    for (Side side : kSides) animators_[index_of(side)].wear_skirt(match_.player(side).appearance.skirt);
 
-    rally_.update(dt);
-    if (rig_) {
-        for (Side side : kSides) animators_[index_of(side)].update(skeleton_, *rig_, rally_, match_.player(side).appearance.shape, dt);
+    CameraDrive steer{input.orbit, input.tilt, input.zoom};
+    if (playing && lineup_.spectating()) {
+        const PadState& pad = input.pads[0];
+        const float pad_x = static_cast<float>(pad.dpad_right) - static_cast<float>(pad.dpad_left);
+        const float pad_y = static_cast<float>(pad.dpad_up) - static_cast<float>(pad.dpad_down);
+        steer.orbit = base::clamp(input.orbit + pad.stick_x + pad_x, -1.0f, 1.0f);
+        steer.tilt = base::clamp(input.tilt + pad.stick_y + pad_y, -1.0f, 1.0f);
     }
+    if (fitting_) {
+        fitting_camera_.steer(steer.orbit, steer.tilt, steer.zoom, dt);
+        const Vec3 followed = fitting_focus_.update(focus_of(animators_[index_of(tuning_.side)].placement()), kFittingFocusStiffness, dt);
+        const float yaw = fitting_camera_.yaw();
+        fitting_camera_.aim(followed + Vec3{std::cos(yaw), 0.0f, -std::sin(yaw)} * fitting_shift_);
+        steer = {};
+    }
+    camera_.update(steer, rally_.ball().position, dt);
+
+    if (flow_ != Flow::Paused) advance(dt);
+    else if (fitting_) animate(dt);
     compose();
 }
 
 void Game::compose() {
-    scene_.camera.view = (fitting_ ? fitting_camera_ : camera_).view();
+    scene_.camera.view = fitting_ ? fitting_camera_.view() : camera_.view();
     scene_.props.clear();
     scene_.props.push_back({ModelId::Floor, Mat4::identity(), std::nullopt});
     scene_.props.push_back({ModelId::Table, Mat4::identity(), std::nullopt});

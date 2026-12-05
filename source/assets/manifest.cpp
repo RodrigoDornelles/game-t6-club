@@ -26,6 +26,9 @@ std::optional<float> parse_float(std::string_view text) {
 
 enum class Pass { Presets, Overrides };
 
+constexpr std::string_view kDebugKey = "t6club-debug";
+constexpr std::string_view kPlayer2Key = "tc6-player2";
+
 game::Appearance* appearance_named(game::Roster& roster, std::string_view side) {
     if (side == "home") return &roster.home;
     if (side == "away") return &roster.away;
@@ -35,6 +38,17 @@ game::Appearance* appearance_named(game::Roster& roster, std::string_view side) 
 // A preset replaces the whole shape, so it must land before any single trait that tunes it, whatever the line order.
 base::Result<void> apply(Manifest& manifest, Pass pass, std::string_view key, std::string_view value) {
     const auto invalid = [&] { return "pingpong.txt: '" + std::string{key} + "' has invalid value '" + std::string{value} + "'"; };
+
+    if (key == kDebugKey || key == kPlayer2Key) {
+        if (pass != Pass::Overrides) return {};
+        if (key == kDebugKey) {
+            manifest.debug = std::string{value};
+            return {};
+        }
+        if (value != "enabled" && value != "disabled") return base::fail(invalid());
+        manifest.player2 = value == "enabled";
+        return {};
+    }
 
     const std::size_t dot = key.find('.');
     game::Appearance* appearance = appearance_named(manifest.roster, key.substr(0, dot));

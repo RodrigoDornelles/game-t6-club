@@ -35,6 +35,9 @@ inline constexpr GLenum kLinear = 0x2601;
 inline constexpr GLenum kLinearMipmapNearest = 0x2701;
 inline constexpr GLenum kClampToEdge = 0x812F;
 inline constexpr GLenum kRgba = 0x1908;
+inline constexpr GLenum kAlpha = 0x1906;
+inline constexpr GLenum kSrcAlpha = 0x0302;
+inline constexpr GLenum kOneMinusSrcAlpha = 0x0303;
 inline constexpr GLenum kUnsignedShort5551 = 0x8034;
 inline constexpr GLenum kUnpackAlignment = 0x0CF5;
 inline constexpr GLenum kByte = 0x1400;
@@ -56,6 +59,7 @@ inline constexpr GLenum kFramebuffer = 0x8D40;
     X(ActiveTexture, void, (GLenum))                                              \
     X(AttachShader, void, (GLuint, GLuint))                                       \
     X(BindTexture, void, (GLenum, GLuint))                                        \
+    X(BlendFunc, void, (GLenum, GLenum))                                          \
     X(DeleteTextures, void, (GLsizei, const GLuint*))                             \
     X(GenerateMipmap, void, (GLenum))                                             \
     X(GenTextures, void, (GLsizei, GLuint*))                                      \
@@ -92,8 +96,11 @@ inline constexpr GLenum kFramebuffer = 0x8D40;
     X(GetString, const GLubyte*, (GLenum))                                        \
     X(GetUniformLocation, GLint, (GLuint, const GLchar*))                         \
     X(LinkProgram, void, (GLuint))                                                \
+    X(Scissor, void, (GLint, GLint, GLsizei, GLsizei))                            \
     X(ShaderSource, void, (GLuint, GLsizei, const GLchar* const*, const GLint*))  \
+    X(Uniform1f, void, (GLint, GLfloat))                                          \
     X(Uniform3f, void, (GLint, GLfloat, GLfloat, GLfloat))                        \
+    X(Uniform4f, void, (GLint, GLfloat, GLfloat, GLfloat, GLfloat))               \
     X(Uniform4fv, void, (GLint, GLsizei, const GLfloat*))                         \
     X(UniformMatrix4fv, void, (GLint, GLsizei, GLboolean, const GLfloat*))        \
     X(UseProgram, void, (GLuint))                                                 \

@@ -5,6 +5,8 @@
 #include <optional>
 #include <string_view>
 
+#include "game/body.hpp"
+
 namespace pingping::game {
 
 enum class Skin : std::uint8_t { SkaterMasculine, TankFeminine };
@@ -12,6 +14,8 @@ enum class Skin : std::uint8_t { SkaterMasculine, TankFeminine };
 inline constexpr std::array<Skin, 2> kSkins{Skin::SkaterMasculine, Skin::TankFeminine};
 
 constexpr std::size_t index_of(Skin skin) { return static_cast<std::size_t>(skin); }
+
+constexpr Skin skin_for(Body body) { return body == Body::Feminine ? Skin::TankFeminine : Skin::SkaterMasculine; }
 
 constexpr Skin next(Skin skin) { return kSkins[(index_of(skin) + 1) % kSkins.size()]; }
 

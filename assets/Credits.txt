@@ -1,0 +1,23 @@
+The Tidy Tactical Table Tennis Club
+The Tidy Tactical Table Tennis Club is a table tennis game packaged as a libretro core.
+
+Characters and animations
+Animated Characters Protagonists (1.2) by Kenney (www.kenney.nl), licensed under CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/). The body mesh and skins in this game are reshaped and edited from that asset. Credit is not required, but it is given with thanks.
+
+Typeface
+Manrope. Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope). Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).
+
+meshoptimizer
+Copyright (c) 2016-2024 Arseny Kapoulkine. Licensed under the MIT License.
+
+cgltf
+Copyright (c) 2018-2021 Johannes Kuhlmann. Licensed under the MIT License.
+
+stb_image and stb_truetype
+Copyright (c) 2017 Sean Barrett. Licensed under the MIT License or released into the public domain, at your option.
+
+libretro API
+Copyright (C) 2010-2024 The RetroArch team. Licensed under the MIT License.
+
+Thanks
+Thanks to Kenney and to the libretro community.

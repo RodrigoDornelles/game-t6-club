@@ -15,9 +15,15 @@ struct Appearance {
     bool skirt = false;
 };
 
+// What a menu lets a slider reach; the scale itself has no ceiling.
+inline constexpr float kMenuTraitLimit = 1.5f;
+
+// A body's whole starting look: its proportions, its own skin and the skirt that goes with the feminine one.
+constexpr Appearance appearance_for(Body body) { return {skin_for(body), preset(body), body == Body::Feminine}; }
+
 struct Roster {
-    Appearance home{Skin::SkaterMasculine, preset(Body::Masculine), false};
-    Appearance away{Skin::TankFeminine, preset(Body::Feminine), true};
+    Appearance home = appearance_for(Body::Masculine);
+    Appearance away = appearance_for(Body::Feminine);
 };
 
 struct Player {
@@ -35,7 +41,12 @@ public:
 
     void pick_skin(Side side, Skin skin) { players_[index_of(side)].appearance.skin = skin; }
     void toggle_skirt(Side side) { players_[index_of(side)].appearance.skirt = !players_[index_of(side)].appearance.skirt; }
+    void set_skirt(Side side, bool on) { players_[index_of(side)].appearance.skirt = on; }
     void reshape(Side side, const Proportions& shape) { players_[index_of(side)].appearance.shape = shape; }
+    void body_preset(Side side, Body body) { players_[index_of(side)].appearance = appearance_for(body); }
+    void set_trait_limited(Side side, Trait trait, float value) {
+        value_of(players_[index_of(side)].appearance.shape, trait) = base::clamp(value, -kMenuTraitLimit, kMenuTraitLimit);
+    }
 
 private:
     Court court_;

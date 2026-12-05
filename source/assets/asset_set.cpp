@@ -4,6 +4,7 @@
 #include "assets/files.hpp"
 #include "assets/glb_import.hpp"
 #include "assets/procedural.hpp"
+#include "assets/simplify.hpp"
 #include "assets/skin_import.hpp"
 #include "assets/subdivide.hpp"
 
@@ -17,6 +18,9 @@ namespace {
 // Every character comes from the same rig, reshaped by that player's proportions.
 constexpr const char* kBaseRig = "body.glb";
 constexpr float kSubdivisionRoundness = 0.75f;
+
+// Subdividing makes room for the shape; once the shape is final, edges that no longer carry any of it are collapsed again.
+constexpr float kSimplifyError = 0.001f;
 
 // The chest front and the back of the hips get extra levels so a bust or a cheek can be round without paying for them on the whole body.
 constexpr Box kChest{{-0.20f, 0.57f, 0.02f}, {0.20f, 0.83f, 0.24f}};
@@ -48,7 +52,7 @@ base::Result<void> refine(AssetSet& set, std::size_t index, int chest, int glute
 
 }
 
-base::Result<void> shape_character(AssetSet& set, game::Side side, const game::Proportions& shape) {
+base::Result<void> shape_character(AssetSet& set, game::Side side, const game::Proportions& shape, Detail detail) {
     const std::size_t index = game::index_of(side);
     const int chest = chest_levels(shape.bust);
     const int glutes = glute_levels(shape.glutes);
@@ -58,7 +62,7 @@ base::Result<void> shape_character(AssetSet& set, game::Side side, const game::P
 
     MeshData mesh = set.refined[index];
     shape_body(mesh, shape);
-    set[game::character_model(side)] = std::move(mesh);
+    set[game::character_model(side)] = detail == Detail::Final ? simplify(mesh, set.skeleton, kSimplifyError) : std::move(mesh);
     return {};
 }
 

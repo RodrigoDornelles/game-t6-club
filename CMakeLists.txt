@@ -15,7 +15,8 @@ option(DEBUG "keep symbols and skip size optimizations" OFF)
 include(cmake/vendor.cmake)
 
 file(GLOB_RECURSE PINGPING_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/source/*.cpp")
-add_library(${PROJECT_NAME} SHARED ${PINGPING_SOURCES})
+add_library(${PROJECT_NAME} SHARED ${PINGPING_SOURCES} ${MESHOPT_SOURCES})
+set_source_files_properties(${MESHOPT_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     PREFIX ""
@@ -24,7 +25,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE "${LIBRETRO_DIR}" "${CGLTF_DIR}" "${STB_DIR}")
+target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE "${LIBRETRO_DIR}" "${CGLTF_DIR}" "${STB_DIR}" "${MESHOPT_DIR}")
 
 target_compile_options(${PROJECT_NAME} PRIVATE
     -Wall -Wextra -Wpedantic

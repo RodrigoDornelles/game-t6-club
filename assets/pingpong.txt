@@ -19,3 +19,8 @@ home.glutes=-2
 # skirt=on|off overrides the preset (the feminine one wears it); SELECT toggles it live
 away.skirt=on
 home.skirt=off
+
+# t6club-debug=<screen> opens straight on that screen; leave it out to start on the title. Accepted: title, localmatch, customize, combos,
+# credits, pause, finished (pause and finished start a quick CPU match first); anything else logs a warning and opens the title
+# tc6-player2=enabled|disabled shows or hides "1P vs 2P" in Local Match
+tc6-player2=enabled

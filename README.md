@@ -22,6 +22,9 @@ The core ends up in `<build dir>/lib/`. Everything else is read at runtime from 
 assets/pingpong.txt    content file: who plays with which body and skin
 assets/shaders/        lit.vert, lit.frag (GLSL ES 1.00, compiled at context reset)
 assets/body.glb        the one body (Kenney character-large): subdivided, reshaped per player at load and skinned to a runtime skeleton
+assets/shaders/ui.*    the 2D pass (menus, score pill)
+assets/Fonts/          Manrope, three weights, rasterised at the target size
+assets/Credits.txt     legal notices: sections split by a blank line, the first line of each is its title
 assets/Skins/          PNG atlases, decoded to RGBA5551 at load (kSkinSize caps the size, 1024 keeps full resolution)
 ```
 
@@ -47,12 +50,21 @@ Traits are unitless offsets where 0 is the authored mesh, positive goes to the f
 
 Skins: `skater-masculine` and `tank-feminine` (green tank top, blonde hair, blue shorts, lipstick). The rest of the Kenney material (other bodies, FBX copies, animations, the other skins and their SVG sources, previews) lives in `extras/`, which the game never reads; move a skin back into `assets/Skins/` and add it to `include/game/skin.hpp` to use it.
 
-## Controls (preview scene)
+## Flow and menus
 
-D-pad / left stick orbit and tilt (the right stick too in human mode, where the D-pad stops orbiting), L2 / R2 zoom, A takes over the home player from the bot, the keyboard key H cycles the home skin, B cycles the away skin, SELECT puts the visitor's skirt on or off, whatever the body, L3 / R3 (or the keyboard keys C / V) lower / raise the aggression of the player being tuned by 0.1 and pin it there (no more drifting or reacting; logged as `away.aggression=0.70`), Pressing A (or START) hands the home player to you at any moment, even with the ball in flight (that first press is not counted as a stroke); START gives the player back to the bot. Two ways to play share the pad. **Remote**: A is the action button (tap, double, triple or hold, with the arrow held with it choosing the stroke; starting it early costs nothing) and the D-pad is the four arrows. **Joystick**: the same, plus B strong (hold to wind up, release to play; left/right curl, up rocket), X light (left/right slice, up counter), Y block, R1 malice (held with a stroke it makes it the dirty one: killer, drop, or the nasty pest block), L1 jump (held it keeps hopping), the left stick the tendency (where you want to stand), the right stick the camera, L2 / R2 camera closer / further. In human mode the D-pad stops orbiting the camera; outside it the tuning buttons above keep working. The full design is in [GDD.md](GDD.md).
-Live body tuning: X switches the player, Y the trait (outside human mode), L1 / R1 lower / raise it by 0.05; the new value is logged as `away.bust=1.55`, ready to paste into `pingpong.txt`.
+The core opens on the title of *The Tidy Tactical Table Tennis Club*: four white cards (Local Match, Customize, Combos, Credits) over a quiet CPU vs CPU match that nobody can take over. Local Match offers 1P vs 2P, 1P vs CPU and CPU vs CPU, and best of 3 or 5. Customize has a tab per player (Player 2 is the CPU or the second player): feminine or masculine body, the skirt (feminine only) and three sliders, silhouette, bust and glutes (range ±1.5, step 0.05, hold to repeat), previewed live on the character; the choices last for the session. Combos lists every stroke of `game/moves.hpp` for the remote and for the joystick, Credits scrolls `assets/Credits.txt`. In a match the screen shows only a small score pill and a toast at game point and match point; START pauses (Resume, Camera, Combos, Quit to title) and the winner gets a Rematch / Menu card.
 
-Fitting room (keyboard): `1` / `2` frame the home / away player in the middle of the camera (the match keeps running and the camera follows them; the same key again leaves it). The arrows orbit and tilt, Page Up / Page Down zoom. `Q` / `W` lower / raise the silhouette, `A` / `S` the bust, `Z` / `X` the glutes, `,` / `.` the arms, by 0.05 a step and repeating while held; the numbers of the traits are shown on screen and, when you leave, logged as `away.silhouette=...` lines ready to paste. The pad buttons that play or tune are off meanwhile, since RetroArch maps those same keys onto the pad. (`E` is avoided: RetroArch uses it for slow motion.)
+Menus are driven by either pad: arrows or left stick move, A or START confirms, B or Backspace goes back, L1 / R1 switch tabs (and the camera in the pause menu). Escape stays with RetroArch. While a menu is up the pads drive only the menu; in a match they drive the game (Home on port 0, Away on port 1 in 1P vs 2P).
+
+Two keys of `pingpong.txt` help while developing: `t6club-debug=<screen>` opens straight on `title`, `localmatch`, `customize`, `combos`, `credits`, `pause` or `finished` (the last two start a quick CPU match first; an unknown name logs a warning and opens the title), and `tc6-player2=disabled` hides 1P vs 2P from Local Match for a box with a single pad.
+
+## Controls
+
+Who plays is a `game::Lineup`: `one_vs_two()` (Home on pad port 0, Away on pad port 1), `one_vs_cpu()` (Home on port 0, the default) and `cpu_vs_cpu()` (a preview: nobody can take over). Both humans play exactly the same way, each from their own RetroPad; the keyboard is port 0. Two ways to play share a pad. **Remote**: A is the action button (tap, double, triple or hold, with the arrow held with it choosing the stroke; starting it early costs nothing) and the D-pad is the four arrows. **Joystick**: the same, plus B strong (hold to wind up, release to play; left/right curl, up rocket), X light (left/right slice, up counter), Y block, R1 malice (held with a stroke it makes it the dirty one: killer, drop, or the nasty pest block), L1 jump (held it keeps hopping), the left stick the tendency (where you want to stand). The right stick of port 0 is the camera in the free style, L2 / R2 bring it closer / further. The camera style (`game::CameraStyle`: broadcast, behind, side, court, free) is chosen with `Game::set_camera`; the others glide to their pose. The score follows the ITTF rules in `game/score.hpp` (11 points win by 2, serve every 2 points and every point from 10-10, best of 3 by default, see [docs/table-tennis-rules.md](docs/table-tennis-rules.md)); `Game::pause()` / `resume()` stop the match but not the camera. The full design is in [GDD.md](GDD.md).
+
+Tuning scene (a CPU vs CPU match from Local Match only, since these use the pad buttons a human plays with): the D-pad / left stick orbit and tilt, B cycles the away skin, the keyboard key H the home skin, SELECT puts the visitor's skirt on or off, L3 / R3 (or the keyboard keys C / V) lower / raise the aggression of the player being tuned by 0.1 and pin it there. Live body tuning: X switches the player, Y the trait, L1 / R1 lower / raise it by 0.05. For everyday body editing use Customize in the main menu.
+
+In that tuning scene the keyboard keys `1` / `2` also frame the home / away player, with `Q` / `W` (silhouette), `A` / `S` (bust), `Z` / `X` (glutes) and `,` / `.` (arms) moving a trait by 0.05 a step; the menu's Customize screen is the same thing with a panel. (`E` is avoided: RetroArch uses it for slow motion.)
 Core option `pingping_resolution`: 1280x720 (default), 1920x1080, 960x540, 640x360.
 
 ## Attack timing
@@ -79,10 +91,12 @@ include/            every header, mirroring source/ (include path root: #include
   game/             rules and state: Match, Court, Body, Skin, Proportions, Input, Scene, Game, orbit camera
   assets/           GLB / PNG / manifest loading, subdivision, body shaping, procedural table
   render/           GLES2 function table and Renderer
+  ui/               draw list, type, widgets and spatial navigation (no GL, no game)
+  app/              the application flow: screens as plain data and free functions, on top of ui, game and assets
 source/
-  game/  assets/  render/
+  game/  assets/  render/  ui/  app/
   libretro/         the retro_* adapter, the only place that knows everything
 assets/             runtime data (see above)
 ```
 
-Dependencies: `game` and `base` include nothing from `assets`, `render` or `libretro`; `assets` and `render` may use `game` and `base`; `libretro` ties them together. Small headers with no `.cpp` (math, body, skin, court) live only in `include/`.
+Dependencies: `game` and `base` include nothing from `assets`, `render` or `libretro`; `assets` and `render` may use `game` and `base`; `ui` depends on nothing but `base`; `app` may use `ui`, `game` and `assets`; `libretro` ties them together (reads the pads, calls `app::frame`, draws). Small headers with no `.cpp` (math, body, skin, court) live only in `include/`.

@@ -4,16 +4,31 @@
 
 namespace pingping::game {
 
-struct Input {
-    float orbit = 0.0f;
-    float tilt = 0.0f;
-    float move_x = 0.0f;
-    float move_y = 0.0f;
-    float zoom = 0.0f;
+// One RetroPad. The sticks are -1..1 with x to the right and y up.
+struct PadState {
     bool dpad_up = false;
     bool dpad_down = false;
     bool dpad_left = false;
     bool dpad_right = false;
+    float stick_x = 0.0f;
+    float stick_y = 0.0f;
+    bool action = false;
+    bool strong = false;
+    bool light = false;
+    bool block = false;
+    bool jump = false;
+    bool malice = false;
+    bool start = false;
+};
+
+inline constexpr std::size_t kPadPorts = 2;
+
+// One pad per port (port 0 is also the keyboard), then what the camera and the preview scene read.
+struct Input {
+    std::array<PadState, kPadPorts> pads;
+    float orbit = 0.0f;
+    float tilt = 0.0f;
+    float zoom = 0.0f;
     bool pick_home_skin = false;
     bool pick_away_skin = false;
     bool tune_next_player = false;
@@ -24,13 +39,6 @@ struct Input {
     bool fit_home = false;
     bool fit_away = false;
     std::array<float, 5> adjust{};
-    bool attack = false;
-    bool strong = false;
-    bool light = false;
-    bool block = false;
-    bool jump = false;
-    bool malice = false;
-    bool toggle_human = false;
     bool aggression_up = false;
     bool aggression_down = false;
 };

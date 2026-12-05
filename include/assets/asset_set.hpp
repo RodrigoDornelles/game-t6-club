@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 
 #include "game/scene.hpp"
@@ -38,6 +39,9 @@ base::Result<AssetSet> load_assets(const std::string& directory, const Manifest&
 
 // Rebuilds one player's character from the coarse mesh. More bust or glutes means more subdivision over them, so the vertex and index
 // counts can change: the GPU copy has to be replaced, not just refreshed.
-base::Result<void> shape_character(AssetSet& set, game::Side side, const game::Proportions& shape);
+// Draft skips the edge-collapse pass, which costs several times the shaping itself: meant for while a slider is being dragged, with a Final call
+// once it rests.
+enum class Detail : std::uint8_t { Draft, Final };
+base::Result<void> shape_character(AssetSet& set, game::Side side, const game::Proportions& shape, Detail detail = Detail::Final);
 
 }

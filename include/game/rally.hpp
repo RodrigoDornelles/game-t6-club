@@ -118,6 +118,24 @@ public:
     bool receiver_misses() const { return misses_; }
     unsigned shots() const { return shots_; }
 
+    // Points finished so far and who won the last one: whoever hit the last ball that stayed in play loses it by missing it, or the
+    // hitter of a ball that was never going to land on the table loses it by faulting.
+    unsigned points() const { return points_; }
+    Side point_winner() const { return point_winner_; }
+    // Who serves the next point; the rally never chooses, the score does.
+    void set_server(Side side) { server_ = side; }
+    Side server() const { return server_; }
+    // While halted a finished point is not followed by a serve (the match is over).
+    void halt(bool halted) { halted_ = halted; }
+    // Both players stand easy where they are and no serve follows (a fitting room).
+    // A different run of luck and a new draw of the players' temperaments; without it every match from a fresh start plays out the same.
+    void reseed(unsigned seed);
+    void relax() {
+        phase_ = Phase::Resting;
+        halted_ = true;
+    }
+    void restart(Side server);
+
 private:
     struct Target {
         float x;
@@ -149,6 +167,7 @@ private:
     Target hardest_target(Side receiver, float flight) const;
     void apply_move(Side hitter, const Move& move, float clean);
     float random();
+    void roll_characters();
     void body_hit();
     void finish_point();
 
@@ -165,6 +184,8 @@ private:
     unsigned shots_ = 0;
     unsigned plays_ = 0;
     unsigned points_ = 0;
+    Side point_winner_ = Side::Home;
+    bool halted_ = false;
     unsigned shots_in_point_ = 0;
     unsigned point_length_ = 0;
     Meeting meeting_;
@@ -221,7 +242,8 @@ private:
     std::array<bool, 2> pinned_{};
     std::array<float, 2> personality_{0.35f, 0.65f};
     std::array<float, 2> aggression_{0.35f, 0.65f};
-    unsigned seed_ = 0x2545F491u;
+    static constexpr unsigned kDefaultSeed = 0x2545F491u;
+    unsigned seed_ = kDefaultSeed;
 };
 
 }

@@ -172,6 +172,7 @@ void Renderer::refresh_skirt(std::size_t index, const game::SkirtShape& shape) {
 }
 
 void Renderer::release() {
+    release_ui();
     for (GpuMesh& mesh : meshes_) {
         if (mesh.vertices) gl_.DeleteBuffers(1, &mesh.vertices);
         if (mesh.indices) gl_.DeleteBuffers(1, &mesh.indices);

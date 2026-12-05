@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -6,11 +7,15 @@
 
 #include <libretro.h>
 
+#include "app/app.hpp"
 #include "game/game.hpp"
 #include "assets/files.hpp"
 #include "assets/manifest.hpp"
 #include "assets/asset_set.hpp"
 #include "render/renderer.hpp"
+#include "render/ui_assets.hpp"
+#include "ui/draw_list.hpp"
+#include "ui/typography.hpp"
 
 namespace {
 
@@ -26,13 +31,29 @@ constexpr Resolution kDefaultResolution{1280, 720};
 constexpr Resolution kMaxResolution{1920, 1080};
 constexpr double kFramesPerSecond = 60.0;
 constexpr float kStickDeadZone = 0.15f;
+constexpr float kNavStick = 0.5f;
+constexpr std::chrono::milliseconds kShapeSettle{300};
 
+// While a slider is being held in the fitting room the body is reshaped as a draft (no simplification) as often as the last one took; once
+// the value has been still for kShapeSettle, or the room is left, the final mesh replaces it. Anywhere else a change is final at once.
 struct Runtime {
+    Runtime(game::Game session, assets::AssetSet content, Resolution resolution, std::array<game::Proportions, 2> shown)
+        : session{std::move(session)}, content{std::move(content)}, resolution{resolution}, shown{shown} {}
+
     game::Game session;
     assets::AssetSet content;
     Resolution resolution;
     std::unique_ptr<Renderer> renderer;
     std::array<game::Proportions, 2> shown;
+    std::array<bool, 2> polished{true, true};
+    std::array<game::Proportions, 2> pending;
+    std::chrono::steady_clock::time_point changed_at{};
+    std::chrono::steady_clock::time_point shape_ready_at{};
+
+    ui::Typography typography;
+    ui::DrawList list;
+    render::UiAssets interface;
+    std::unique_ptr<app::App> flow;
 };
 
 retro_environment_t environment = nullptr;
@@ -90,6 +111,9 @@ void RETRO_CALLCONV context_reset() {
         log(RETRO_LOG_ERROR, ready.error().message);
         return;
     }
+    if (runtime->flow) {
+        if (auto ready = renderer->initialize_ui(runtime->interface.shaders); !ready) log(RETRO_LOG_ERROR, ready.error().message);
+    }
     runtime->renderer = std::move(renderer);
 }
 
@@ -118,12 +142,12 @@ bool negotiate_hardware_render() {
     return environment(RETRO_ENVIRONMENT_SET_HW_RENDER, &hardware);
 }
 
-bool held(unsigned button) { return input_state(0, RETRO_DEVICE_JOYPAD, 0, button) != 0; }
+bool held(unsigned button, unsigned port = 0) { return input_state(port, RETRO_DEVICE_JOYPAD, 0, button) != 0; }
 
 bool key(unsigned code) { return input_state(0, RETRO_DEVICE_KEYBOARD, 0, code) != 0; }
 
-float stick(unsigned index, unsigned axis) {
-    const float value = static_cast<float>(input_state(0, RETRO_DEVICE_ANALOG, index, axis)) / 32767.0f;
+float stick(unsigned index, unsigned axis, unsigned port = 0) {
+    const float value = static_cast<float>(input_state(port, RETRO_DEVICE_ANALOG, index, axis)) / 32767.0f;
     return value > -kStickDeadZone && value < kStickDeadZone ? 0.0f : value;
 }
 
@@ -131,23 +155,59 @@ float axis_of(bool negative, bool positive, float analog) {
     return base::clamp(static_cast<float>(positive) - static_cast<float>(negative) + analog, -1.0f, 1.0f);
 }
 
+game::PadState read_pad(unsigned port) {
+    game::PadState pad;
+    pad.dpad_left = held(RETRO_DEVICE_ID_JOYPAD_LEFT, port);
+    pad.dpad_right = held(RETRO_DEVICE_ID_JOYPAD_RIGHT, port);
+    pad.dpad_up = held(RETRO_DEVICE_ID_JOYPAD_UP, port);
+    pad.dpad_down = held(RETRO_DEVICE_ID_JOYPAD_DOWN, port);
+    pad.stick_x = axis_of(false, false, stick(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, port));
+    pad.stick_y = axis_of(false, false, -stick(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, port));
+    pad.action = held(RETRO_DEVICE_ID_JOYPAD_A, port);
+    pad.strong = held(RETRO_DEVICE_ID_JOYPAD_B, port);
+    pad.light = held(RETRO_DEVICE_ID_JOYPAD_X, port);
+    pad.block = held(RETRO_DEVICE_ID_JOYPAD_Y, port);
+    pad.jump = held(RETRO_DEVICE_ID_JOYPAD_L, port);
+    pad.malice = held(RETRO_DEVICE_ID_JOYPAD_R, port);
+    pad.start = held(RETRO_DEVICE_ID_JOYPAD_START, port);
+    return pad;
+}
+
+bool held_on_any_port(unsigned button) {
+    for (unsigned port = 0; port < game::kPadPorts; ++port) {
+        if (held(button, port)) return true;
+    }
+    return false;
+}
+
+bool stick_past(unsigned axis, float direction) {
+    for (unsigned port = 0; port < game::kPadPorts; ++port) {
+        if (stick(RETRO_DEVICE_INDEX_ANALOG_LEFT, axis, port) * direction > kNavStick) return true;
+    }
+    return false;
+}
+
+// RetroArch maps a keyboard and a remote onto the pad, so the pad is all the menus read, plus Backspace as Back (Escape is the
+// frontend's own). Either pad drives a menu.
+ui::Nav read_nav() {
+    ui::Nav nav;
+    nav.up = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_UP) || stick_past(RETRO_DEVICE_ID_ANALOG_Y, -1.0f);
+    nav.down = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_DOWN) || stick_past(RETRO_DEVICE_ID_ANALOG_Y, 1.0f);
+    nav.left = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_LEFT) || stick_past(RETRO_DEVICE_ID_ANALOG_X, -1.0f);
+    nav.right = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_RIGHT) || stick_past(RETRO_DEVICE_ID_ANALOG_X, 1.0f);
+    nav.ok = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_A) || held_on_any_port(RETRO_DEVICE_ID_JOYPAD_START);
+    nav.back = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_B) || key(RETROK_BACKSPACE);
+    nav.previous = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_L);
+    nav.next = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_R);
+    return nav;
+}
+
 game::Input read_input() {
     game::Input input;
-    input.dpad_left = held(RETRO_DEVICE_ID_JOYPAD_LEFT);
-    input.dpad_right = held(RETRO_DEVICE_ID_JOYPAD_RIGHT);
-    input.dpad_up = held(RETRO_DEVICE_ID_JOYPAD_UP);
-    input.dpad_down = held(RETRO_DEVICE_ID_JOYPAD_DOWN);
+    for (unsigned port = 0; port < game::kPadPorts; ++port) input.pads[port] = read_pad(port);
     input.orbit = axis_of(false, false, stick(RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X));
     input.tilt = axis_of(false, false, -stick(RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y));
-    input.move_x = axis_of(false, false, stick(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X));
-    input.move_y = axis_of(false, false, -stick(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y));
     input.zoom = axis_of(held(RETRO_DEVICE_ID_JOYPAD_L2) || key(RETROK_PAGEUP), held(RETRO_DEVICE_ID_JOYPAD_R2) || key(RETROK_PAGEDOWN), 0.0f);
-    input.attack = held(RETRO_DEVICE_ID_JOYPAD_A);
-    input.strong = held(RETRO_DEVICE_ID_JOYPAD_B);
-    input.light = held(RETRO_DEVICE_ID_JOYPAD_X);
-    input.block = held(RETRO_DEVICE_ID_JOYPAD_Y);
-    input.jump = held(RETRO_DEVICE_ID_JOYPAD_L);
-    input.malice = held(RETRO_DEVICE_ID_JOYPAD_R);
     input.pick_home_skin = key(RETROK_h);
     input.pick_away_skin = held(RETRO_DEVICE_ID_JOYPAD_B);
     input.tune_next_player = held(RETRO_DEVICE_ID_JOYPAD_X);
@@ -161,10 +221,17 @@ game::Input read_input() {
     input.adjust[static_cast<std::size_t>(game::Trait::Bust)] = axis_of(key(RETROK_a), key(RETROK_s), 0.0f);
     input.adjust[static_cast<std::size_t>(game::Trait::Glutes)] = axis_of(key(RETROK_z), key(RETROK_x), 0.0f);
     input.adjust[static_cast<std::size_t>(game::Trait::Arms)] = axis_of(key(RETROK_COMMA), key(RETROK_PERIOD), 0.0f);
-    input.toggle_human = held(RETRO_DEVICE_ID_JOYPAD_START);
     input.aggression_up = key(RETROK_v) || held(RETRO_DEVICE_ID_JOYPAD_R3);
     input.aggression_down = key(RETROK_c) || held(RETRO_DEVICE_ID_JOYPAD_L3);
     return input;
+}
+
+app::Controls read_controls() {
+    app::Controls controls;
+    controls.nav = read_nav();
+    controls.start = held_on_any_port(RETRO_DEVICE_ID_JOYPAD_START);
+    controls.input = read_input();
+    return controls;
 }
 
 const char* contact_name(game::Contact contact) {
@@ -200,76 +267,55 @@ void report_moves() {
     log(RETRO_LOG_INFO, line);
 }
 
-void report_aggression() {
-    static std::array<float, 2> reported{-1.0f, -1.0f};
-    const game::Rally& rally = runtime->session.rally();
-    for (game::Side side : game::kSides) {
-        const std::size_t i = game::index_of(side);
-        if (!rally.pinned(side) || rally.aggression(side) == reported[i]) continue;
-        reported[i] = rally.aggression(side);
-        log(RETRO_LOG_INFO, std::string{side == game::Side::Home ? "home" : "away"} + ".aggression=" + std::to_string(reported[i]));
-    }
-}
-
-void show(const std::string& text) {
-    retro_message_ext message{};
-    message.msg = text.c_str();
-    message.duration = 4000;
-    message.priority = 3;
-    message.level = RETRO_LOG_INFO;
-    message.target = RETRO_MESSAGE_TARGET_OSD;
-    message.type = RETRO_MESSAGE_TYPE_STATUS;
-    message.progress = -1;
-    if (environment(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, &message)) return;
-
-    const retro_message legacy{text.c_str(), 240};
-    environment(RETRO_ENVIRONMENT_SET_MESSAGE, const_cast<retro_message*>(&legacy));
-}
-
-std::string numbers_of(const game::Proportions& shape) {
-    char line[128];
-    std::snprintf(line, sizeof line, "silhouette %.2f  arms %.2f  bust %.2f  glutes %.2f  legs %.2f", shape.silhouette, shape.arms, shape.bust, shape.glutes, shape.legs);
-    return line;
-}
-
-void report_fitting() {
-    static bool was_fitting = false;
-    static game::Proportions shown;
-    static game::Side shown_side = game::Side::Home;
-    const game::Game& session = runtime->session;
-    const game::Side side = session.tuning().side;
-    const game::Proportions& shape = session.match().player(side).appearance.shape;
-    const char* who = side == game::Side::Home ? "home" : "away";
-
-    if (session.fitting() && (!was_fitting || shown_side != side || !(shown == shape))) show(std::string{who} + "  " + numbers_of(shape));
-    if (was_fitting && !session.fitting()) {
-        for (game::Trait trait : game::kTraits) log(RETRO_LOG_INFO, std::string{who} + "." + std::string{game::name_of(trait)} + "=" + std::to_string(game::value_of(shape, trait)));
-    }
-    was_fitting = session.fitting();
-    shown = shape;
-    shown_side = side;
-}
-
 void refresh_shapes() {
     Runtime& state = *runtime;
-    for (game::Side side : game::kSides) {
-        const game::Proportions& wanted = state.session.match().player(side).appearance.shape;
-        game::Proportions& shown = state.shown[game::index_of(side)];
-        if (wanted == shown) continue;
+    const auto now = std::chrono::steady_clock::now();
+    const std::array<game::Proportions, 2> wanted{state.session.match().player(game::Side::Home).appearance.shape, state.session.match().player(game::Side::Away).appearance.shape};
+    if (wanted != state.pending) {
+        state.pending = wanted;
+        state.changed_at = now;
+    }
+    const bool settled = !state.session.fitting() || now - state.changed_at >= kShapeSettle;
+    if (now < state.shape_ready_at) return;
 
-        shown = wanted;
-        if (auto shaped = assets::shape_character(state.content, side, wanted); !shaped) {
+    bool reshaped = false;
+    for (game::Side side : game::kSides) {
+        const std::size_t i = game::index_of(side);
+        const bool current = wanted[i] == state.shown[i];
+        if (current && (state.polished[i] || !settled)) continue;
+
+        state.shown[i] = wanted[i];
+        state.polished[i] = settled;
+        reshaped = true;
+        if (auto shaped = assets::shape_character(state.content, side, wanted[i], settled ? assets::Detail::Final : assets::Detail::Draft); !shaped) {
             log(RETRO_LOG_ERROR, shaped.error().message);
             continue;
         }
         if (state.renderer) state.renderer->update_mesh(game::character_model(side), state.content[game::character_model(side)]);
-
-        const game::Tuning tuning = state.session.tuning();
-        if (tuning.side == side) {
-            log(RETRO_LOG_INFO, std::string{side == game::Side::Home ? "home." : "away."} + std::string{game::name_of(tuning.trait)} + "=" +
-                                    std::to_string(game::value_of(wanted, tuning.trait)));
-        }
     }
+    if (!reshaped) return;
+    const auto done = std::chrono::steady_clock::now();
+    state.shape_ready_at = done + (done - now);
+}
+
+void start_interface(const std::string& directory, const assets::Manifest& manifest) {
+    Runtime& state = *runtime;
+    auto interface = render::load_ui_assets(directory);
+    if (!interface) {
+        log(RETRO_LOG_ERROR, interface.error().message);
+        return;
+    }
+    if (auto loaded = state.typography.load(interface->fonts); !loaded) {
+        log(RETRO_LOG_ERROR, loaded.error().message);
+        return;
+    }
+    state.interface = std::move(*interface);
+
+    const auto known = app::debug_screens();
+    if (!manifest.debug.empty() && std::find(known.begin(), known.end(), manifest.debug) == known.end()) {
+        log(RETRO_LOG_WARN, "t6club-debug '" + manifest.debug + "' is not a screen, opening the title");
+    }
+    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, manifest.debug, manifest.player2});
 }
 
 }
@@ -301,7 +347,7 @@ RETRO_API unsigned retro_api_version() { return RETRO_API_VERSION; }
 
 RETRO_API void retro_get_system_info(retro_system_info* info) {
     *info = {};
-    info->library_name = "PingPing";
+    info->library_name = "The Tidy Tactical Table Tennis Club";
     info->library_version = "0.1";
     info->valid_extensions = "txt";
     info->need_fullpath = true;
@@ -356,7 +402,9 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     log(RETRO_LOG_INFO, "assets loaded in " + std::to_string(loaded.count()) + " ms, character mesh " + std::to_string(character.vertices.size()) +
                             " vertices / " + std::to_string(character.indices.size() / 3) + " triangles");
 
-    runtime.reset(new Runtime{game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), read_resolution(), nullptr, {parsed->roster.home.shape, parsed->roster.away.shape}});
+    runtime = std::make_unique<Runtime>(game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), read_resolution(),
+                                        std::array<game::Proportions, 2>{parsed->roster.home.shape, parsed->roster.away.shape});
+    start_interface(directory, *parsed);
     return true;
 }
 
@@ -374,19 +422,25 @@ RETRO_API void retro_run() {
     }
 
     input_poll();
-    runtime->session.update(read_input(), static_cast<float>(1.0 / kFramesPerSecond));
+    const auto [width, height] = runtime->resolution;
+    constexpr float kStep = static_cast<float>(1.0 / kFramesPerSecond);
+    if (runtime->flow) {
+        runtime->list.begin(runtime->typography, static_cast<int>(width), static_cast<int>(height));
+        app::frame(*runtime->flow, read_controls(), kStep, runtime->list);
+    } else {
+        runtime->session.update(read_input(), kStep);
+    }
     refresh_shapes();
-    report_fitting();
     report_events();
     report_moves();
-    report_aggression();
 
-    const auto [width, height] = runtime->resolution;
     if (!runtime->renderer) {
         video_refresh(nullptr, width, height, 0);
         return;
     }
-    runtime->renderer->draw(runtime->session.scene(), {static_cast<unsigned>(hardware.get_current_framebuffer()), static_cast<int>(width), static_cast<int>(height)});
+    const render::RenderTarget target{static_cast<unsigned>(hardware.get_current_framebuffer()), static_cast<int>(width), static_cast<int>(height)};
+    runtime->renderer->draw(runtime->session.scene(), target);
+    if (runtime->flow) runtime->renderer->draw(runtime->list, target);
     video_refresh(RETRO_HW_FRAME_BUFFER_VALID, width, height, 0);
 }
 
