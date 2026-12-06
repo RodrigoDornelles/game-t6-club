@@ -299,7 +299,8 @@ base::Pointer read_pointer_place() {
         }
         out.present = pointer(RETRO_DEVICE_ID_POINTER_IS_OFFSCREEN) == 0;
         out.down = out.present && pressed;
-        return out;
+        static base::PointerSettler settler;
+        return settler.settle(out);
     }
     const auto mouse = [](unsigned id) { return static_cast<int>(input_state(0, RETRO_DEVICE_MOUSE, 0, id)); };
     const int dx = mouse(RETRO_DEVICE_ID_MOUSE_X);
