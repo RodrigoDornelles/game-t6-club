@@ -1,11 +1,11 @@
-#include "assets/procedural.hpp"
+#include "t6club/assets/procedural.hpp"
 
 #include <cmath>
 
-#include "base/math.hpp"
-#include "game/body.hpp"
-#include "game/rally.hpp"
-#include "game/scene.hpp"
+#include "t6club/base/math.hpp"
+#include "t6club/game/body.hpp"
+#include "t6club/game/rally.hpp"
+#include "t6club/game/scene.hpp"
 
 namespace T6::assets {
 

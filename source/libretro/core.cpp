@@ -7,18 +7,19 @@
 
 #include <libretro.h>
 
-#include "app/app.hpp"
-#include "audio/events.hpp"
-#include "audio/mixer.hpp"
-#include "audio/stepper.hpp"
-#include "game/game.hpp"
-#include "assets/files.hpp"
-#include "assets/manifest.hpp"
-#include "assets/asset_set.hpp"
-#include "render/renderer.hpp"
-#include "render/ui_assets.hpp"
-#include "ui/draw_list.hpp"
-#include "ui/typography.hpp"
+#include "t6club/app/app.hpp"
+#include "t6club/audio/events.hpp"
+#include "t6club/audio/mixer.hpp"
+#include "t6club/audio/stepper.hpp"
+#include "t6club/game/game.hpp"
+#include "t6club/libretro/rooms_net.hpp"
+#include "t6club/assets/files.hpp"
+#include "t6club/assets/manifest.hpp"
+#include "t6club/assets/asset_set.hpp"
+#include "t6club/render/renderer.hpp"
+#include "t6club/render/ui_assets.hpp"
+#include "t6club/ui/draw_list.hpp"
+#include "t6club/ui/typography.hpp"
 
 namespace {
 
@@ -93,6 +94,9 @@ void log(retro_log_level level, const std::string& message) {
     }
 }
 
+constexpr const char* kCoreName = "T6 Club";
+constexpr const char* kCoreVersion = "0.1";
+
 Resolution read_resolution() {
     retro_variable variable{"t6club-resolution", nullptr};
     unsigned width = 0;
@@ -117,10 +121,8 @@ std::string read_debug() {
     return {};
 }
 
-// The private call a frontend with rooms answers (see the ports' dopo); RetroArch does not know it, and its Netplay menu makes the matches.
-constexpr unsigned kRoomsProbe = RETRO_ENVIRONMENT_EXPERIMENTAL | 0x4701;
-
-app::Link read_link() { return environment(kRoomsProbe, nullptr) ? app::Link::None : app::Link::Stock; }
+// A frontend with rooms (dopo) answers the lobby call and the game makes the matches itself; RetroArch does not, and its Netplay menu does.
+app::Link read_link() { return libretro::RoomsNet::offered(environment) ? app::Link::Rooms : app::Link::Stock; }
 
 bool read_player2() {
     retro_variable variable{"t6club-player2", nullptr};
@@ -551,7 +553,9 @@ void start_interface(const std::string& directory, const assets::Manifest& manif
         log(RETRO_LOG_WARN, std::string{assets::kKeyPrefix} + "debug '" + debug + "' is not a screen, opening the title");
     }
     const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
-    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, manifest.player2.value_or(true) && read_player2(), first_run, read_link()}, state.settings);
+    const app::Link link = read_link();
+    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, manifest.player2.value_or(true) && read_player2(), first_run, link}, state.settings);
+    if (link == app::Link::Rooms && debug.empty()) state.flow->net = std::make_unique<libretro::RoomsNet>(environment, kCoreName, kCoreVersion);
 }
 
 }
@@ -574,6 +578,7 @@ RETRO_API void retro_set_environment(retro_environment_t callback) {
         {nullptr, nullptr},
     };
     callback(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(variables));
+    libretro::RoomsNet::register_packets(callback);
 
     retro_log_callback logging{};
     if (callback(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logging)) log_printf = logging.log;
@@ -591,8 +596,8 @@ RETRO_API unsigned retro_api_version() { return RETRO_API_VERSION; }
 
 RETRO_API void retro_get_system_info(retro_system_info* info) {
     *info = {};
-    info->library_name = "T6 Club";
-    info->library_version = "0.1";
+    info->library_name = kCoreName;
+    info->library_version = kCoreVersion;
     info->valid_extensions = "toml";
     info->need_fullpath = true;
     info->block_extract = true;

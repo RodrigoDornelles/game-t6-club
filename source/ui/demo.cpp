@@ -1,11 +1,11 @@
-#include "ui/demo.hpp"
+#include "t6club/ui/demo.hpp"
 
 #include <array>
 #include <cmath>
 #include <string_view>
 
-#include "ui/navigator.hpp"
-#include "ui/widgets.hpp"
+#include "t6club/ui/navigator.hpp"
+#include "t6club/ui/widgets.hpp"
 
 namespace T6::ui {
 

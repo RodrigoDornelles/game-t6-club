@@ -1,12 +1,12 @@
-#include "assets/body_shape.hpp"
+#include "t6club/assets/body_shape.hpp"
 
-#include "assets/mesh_geometry.hpp"
+#include "t6club/assets/mesh_geometry.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-#include "base/math.hpp"
+#include "t6club/base/math.hpp"
 
 namespace T6::assets {
 

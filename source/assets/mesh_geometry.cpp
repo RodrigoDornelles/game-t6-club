@@ -1,4 +1,4 @@
-#include "assets/mesh_geometry.hpp"
+#include "t6club/assets/mesh_geometry.hpp"
 
 #include <cmath>
 

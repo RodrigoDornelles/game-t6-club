@@ -1,4 +1,4 @@
-#include "game/game.hpp"
+#include "t6club/game/game.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -96,7 +96,7 @@ Vec3 Game::eye() const {
 void Game::apply_lineup() {
     for (Side side : kSides) {
         const std::size_t i = index_of(side);
-        rally_.set_control(side, lineup_.human(side) ? Control::Human : Control::Bot);
+        rally_.set_control(side, lineup_.human(side) ? Control::Human : lineup_.remote(side) ? Control::Remote : Control::Bot);
         rally_.set_charge(side, false, 0.0f);
         controllers_[i] = Controller{};
         release_first_[i] = true;
@@ -104,11 +104,26 @@ void Game::apply_lineup() {
     if (!lineup_.spectating()) fitting_ = false;
 }
 
-void Game::restart(Lineup lineup, unsigned best_of, unsigned seed) {
+void Game::remote_hit(HitReport report, float lag) {
+    const auto turned = [](Vec3 v) { return Vec3{-v.x, v.y, -v.z}; };
+    report.origin = turned(report.origin);
+    report.spin = turned(report.spin);
+    report.landing_x = -report.landing_x;
+    report.landing_z = -report.landing_z;
+    rally_.remote_hit(Side::Away, report, lag);
+}
+
+void Game::restart(Lineup lineup, unsigned best_of, unsigned seed, Side first_server) {
     lineup_ = lineup;
-    if (seed != 0) rally_.reseed(seed);
-    score_ = Score{best_of};
+    if (seed != 0) {
+        const bool strict = rally_.strict();
+        rally_ = Rally{match_.court()};
+        rally_.set_strict(strict);
+        rally_.reseed(seed);
+    }
+    score_ = Score{best_of, first_server};
     flow_ = Flow::Playing;
+    awarded_ = rally_.points();
     apply_lineup();
     rally_.restart(score_.server());
 }
@@ -220,9 +235,11 @@ void Game::award() {
 }
 
 void Game::advance(float dt) {
-    const unsigned points = rally_.points();
     rally_.update(dt);
-    if (rally_.points() != points) award();
+    if (rally_.points() != awarded_) {
+        awarded_ = rally_.points();
+        award();
+    }
     animate(dt);
 }
 

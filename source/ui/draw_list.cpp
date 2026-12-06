@@ -1,6 +1,6 @@
-#include "ui/draw_list.hpp"
+#include "t6club/ui/draw_list.hpp"
 
-#include "i18n/catalog.hpp"
+#include "t6club/i18n/catalog.hpp"
 
 #include <algorithm>
 #include <array>

@@ -1,8 +1,8 @@
-#include "game/behavior/controller.hpp"
+#include "t6club/game/behavior/controller.hpp"
 
 #include <algorithm>
 
-#include "game/rally.hpp"
+#include "t6club/game/rally.hpp"
 
 namespace T6::game {
 

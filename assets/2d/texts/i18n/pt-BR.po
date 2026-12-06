@@ -584,3 +584,13 @@ msgstr "Estou pronto"
 
 msgid "Play over the network"
 msgstr "Jogue pela rede"
+
+msgid "Connecting…"
+msgstr "Conectando…"
+
+
+msgid "The other player left"
+msgstr "O outro jogador saiu"
+
+msgid "Back to the room"
+msgstr "Voltar para a sala"

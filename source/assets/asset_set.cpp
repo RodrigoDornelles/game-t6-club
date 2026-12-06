@@ -1,14 +1,14 @@
-#include "assets/asset_set.hpp"
+#include "t6club/assets/asset_set.hpp"
 
-#include "assets/body_shape.hpp"
-#include "assets/files.hpp"
-#include "assets/layout.hpp"
-#include "assets/glb_import.hpp"
-#include "assets/occlusion.hpp"
-#include "assets/procedural.hpp"
-#include "assets/simplify.hpp"
-#include "assets/skin_import.hpp"
-#include "assets/subdivide.hpp"
+#include "t6club/assets/body_shape.hpp"
+#include "t6club/assets/files.hpp"
+#include "t6club/assets/layout.hpp"
+#include "t6club/assets/glb_import.hpp"
+#include "t6club/assets/occlusion.hpp"
+#include "t6club/assets/procedural.hpp"
+#include "t6club/assets/simplify.hpp"
+#include "t6club/assets/skin_import.hpp"
+#include "t6club/assets/subdivide.hpp"
 
 #include <algorithm>
 #include <cmath>

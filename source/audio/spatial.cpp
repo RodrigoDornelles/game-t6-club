@@ -1,4 +1,4 @@
-#include "audio/spatial.hpp"
+#include "t6club/audio/spatial.hpp"
 
 #include <cmath>
 

@@ -1,9 +1,9 @@
-#include "render/ui_assets.hpp"
+#include "t6club/render/ui_assets.hpp"
 
 #include <string_view>
 
-#include "assets/files.hpp"
-#include "assets/layout.hpp"
+#include "t6club/assets/files.hpp"
+#include "t6club/assets/layout.hpp"
 
 namespace T6::render {
 

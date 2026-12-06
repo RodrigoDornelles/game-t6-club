@@ -3,10 +3,10 @@
 #include <span>
 #include <string_view>
 
-#include "app/layout.hpp"
-#include "app/screens.hpp"
-#include "assets/files.hpp"
-#include "assets/layout.hpp"
+#include "t6club/app/layout.hpp"
+#include "t6club/app/screens.hpp"
+#include "t6club/assets/files.hpp"
+#include "t6club/assets/layout.hpp"
 
 namespace T6::app {
 

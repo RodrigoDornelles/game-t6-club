@@ -1,4 +1,4 @@
-#include "ui/navigator.hpp"
+#include "t6club/ui/navigator.hpp"
 
 #include <algorithm>
 #include <limits>

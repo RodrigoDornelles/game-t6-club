@@ -1,10 +1,10 @@
-#include "game/rally.hpp"
+#include "t6club/game/rally.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-#include "game/behavior/temperament.hpp"
+#include "t6club/game/behavior/temperament.hpp"
 
 namespace T6::game {
 
@@ -14,6 +14,8 @@ using base::Vec3;
 
 constexpr float kStep = 1.0f / 240.0f;
 constexpr float kServeWait = 1.6f;
+// How long a ball that went past a remote player waits for their stroke or their point before the point is called without them.
+constexpr float kRemoteGrace = 2.0f;
 constexpr float kRestTime = 4.5f;
 constexpr float kHitHeight = 1.15f;
 constexpr float kReach = 0.35f;
@@ -289,7 +291,11 @@ float Rally::swing_length(const Move& move, Side side) const {
     return kSwingTime * move.swing * (0.9f + 0.5f * aggression(side)) + (move.chord.hold ? kChargeLead : kChordTime * static_cast<float>(move.chord.taps - 1));
 }
 
-void Rally::begin_swing(Side side, float duration) { swing_[index_of(side)] = {true, 0.0f, duration}; }
+void Rally::begin_swing(Side side, float duration) {
+    const std::size_t i = index_of(side);
+    swing_[i] = {true, 0.0f, duration};
+    if (reporting_ && control_[i] == Control::Human) swing_report_ = SwingReport{static_cast<std::uint8_t>(plan_[i]), duration, charge_used_[i]};
+}
 
 void Rally::set_control(Side side, Control control) {
     const std::size_t i = index_of(side);
@@ -300,7 +306,7 @@ void Rally::set_control(Side side, Control control) {
     queued_[i] = false;
     if (phase_ != Phase::Live || receiver_ != side || swing_[i].active) return;
 
-    if (control == Control::Human) {
+    if (control != Control::Bot) {
         bot_pressed_ = true;
         plan_[i] = 0;
         return;
@@ -398,7 +404,7 @@ void Rally::drift_moods() {
         grudge_[i] *= 0.80f;
         fairplay_[i] += (0.5f - fairplay_[i]) * 0.12f;
         dead_streak_[i] = 0;
-        if (control_[i] == Control::Human) {
+        if (control_[i] != Control::Bot) {
             aggression_[i] += (0.5f - aggression_[i]) * 0.10f;
             continue;
         }
@@ -411,12 +417,14 @@ void Rally::drift_moods() {
 }
 
 void Rally::finish_point() {
+    remote_wait_ = 0.0f;
     queued_ = {};
     drift_moods();
     phase_ = Phase::Resting;
     countdown_ = kRestTime;
     point_winner_ = fault_ ? receiver_ : opposite(receiver_);
     ++points_;
+    if (reporting_ && control_[index_of(receiver_)] == Control::Human) point_report_ = point_winner_ == receiver_;
 }
 
 void Rally::restart(Side server) {
@@ -568,9 +576,6 @@ void Rally::strike(Contact quality) {
     const float half = court_.width * 0.5f;
     const float sign_of_ball = from.x >= 0.0f ? 1.0f : -1.0f;
 
-    stand_x_[h] = std::clamp(from.x, -kCourtReach, kCourtReach);
-    hit_time_[h] = clock_;
-
     const Style own = style_for({aggression_[h], 0.5f, 0.0f});
     const float power = std::clamp(own.power, 0.0f, 1.0f);
     const bool plain_double = !move.chord.hold && move.chord.taps == 2 && move.chord.dir == Dir::None;
@@ -582,7 +587,7 @@ void Rally::strike(Contact quality) {
         else antigame_extra = 0.05f;
     }
 
-    const bool human_next = control_[t] == Control::Human;
+    const bool human_next = control_[t] != Control::Bot;
     const bool finishing = shots_in_point_ + 1 >= point_length_ && !human_next;
 
     float flight = profile.flight * move.speed * (1.0f - 0.10f * power) * (plain_double && prepared ? 0.94f : 1.0f);
@@ -662,8 +667,26 @@ void Rally::strike(Contact quality) {
 
     ball_.velocity = aim_velocity(from, spin, landing, flight);
     if (sink) ball_.velocity.y *= 0.45f;
+    const HitReport trajectory{static_cast<std::uint8_t>(plan_[h]), quality, charge_used_[h], from, landing.x, landing.z, flight, spin, sink};
     ball_.spin = spin;
     incoming_dead_ = move.dead && quality != Contact::Poor;
+    land(hitter, quality, clean, antigame_extra, shot.spin, 0.0f);
+    if (reporting_ && control_[h] == Control::Human) hit_report_ = trajectory;
+}
+
+// Everything a stroke leaves behind once the ball is on its way, whoever played it: the meters, the next receiver's chances and the
+// events for the sounds. `lag` is how long the ball has already been flying when it is known here.
+void Rally::land(Side hitter, Contact quality, float clean, float antigame_extra, Spin played, float lag) {
+    const std::size_t h = index_of(hitter);
+    const Side target_side = opposite(hitter);
+    const std::size_t t = index_of(target_side);
+    const Move& move = kMoves[plan_[h]];
+    const Style own = style_for({aggression_[h], 0.5f, 0.0f});
+    const float power = std::clamp(own.power, 0.0f, 1.0f);
+    const bool human_next = control_[t] != Control::Bot;
+
+    stand_x_[h] = std::clamp(ball_.position.x, -kCourtReach, kCourtReach);
+    hit_time_[h] = clock_;
     receiver_ = target_side;
     phase_ = Phase::Live;
     since_hit_ = 0.0f;
@@ -674,7 +697,9 @@ void Rally::strike(Contact quality) {
     const bool scripted = shots_in_point_ >= point_length_ && !human_next;
     fault_ = !lands_on_table(ball_, receiver_);
     misses_ = scripted || fault_;
-    float reaction = -0.30f * power + (quality == Contact::Poor ? 0.35f : quality == Contact::Good ? 0.10f : 0.0f) + (shot.spin == Spin::Backspin ? 0.15f : 0.0f);
+    for (float flown = 0.0f; flown < lag; flown += kStep) step_ball(ball_, kStep);
+    since_hit_ = lag;
+    float reaction = -0.30f * power + (quality == Contact::Poor ? 0.35f : quality == Contact::Good ? 0.10f : 0.0f) + (played == Spin::Backspin ? 0.15f : 0.0f);
     reaction_[t] = control_[t] == Control::Bot ? std::clamp(reaction, -0.35f, 0.45f) : 0.0f;
 
     apply_move(hitter, move, clean);
@@ -733,6 +758,32 @@ void Rally::resolve_swing() {
     strike(quality);
 }
 
+void Rally::remote_swing(Side side, const SwingReport& report) {
+    if (control_[index_of(side)] != Control::Remote) return;
+    plan_[index_of(side)] = std::min<std::size_t>(report.move, kMoveCount - 1);
+    charge_used_[index_of(side)] = report.charge;
+    begin_swing(side, report.duration);
+}
+
+void Rally::remote_hit(Side hitter, const HitReport& report, float lag) {
+    const std::size_t h = index_of(hitter);
+    if (control_[h] != Control::Remote) return;
+    const std::size_t move = std::min<std::size_t>(report.move, kMoveCount - 1);
+    plan_[h] = move;
+    charge_used_[h] = report.charge;
+    const Vec3 landing{report.landing_x, court_.surface_height + kBallRadius, report.landing_z};
+    ball_ = {report.origin, aim_velocity(report.origin, report.spin, landing, std::max(report.flight, 0.2f)), report.spin};
+    if (report.sink) ball_.velocity.y *= 0.45f;
+    incoming_dead_ = kMoves[move].dead && report.quality != Contact::Poor;
+    land(hitter, report.quality, 1.0f, 0.0f, kMoves[move].spin, std::max(lag, 0.0f));
+}
+
+void Rally::remote_point(bool defender_won) {
+    if (phase_ != Phase::Live || control_[index_of(receiver_)] != Control::Remote) return;
+    fault_ = defender_won;
+    finish_point();
+}
+
 void Rally::predict() {
     if (phase_ == Phase::Serving) {
         meeting_ = {ball_.position, countdown_};
@@ -770,6 +821,11 @@ void Rally::update(float dt) {
     if (phase_ == Phase::Serving) {
         countdown_ -= dt;
         Swing& swing = swing_[index_of(server_)];
+        if (control_[index_of(server_)] == Control::Remote) {
+            if (swing.active) swing.age = std::min(swing.age + dt, swing.duration);
+            predict();
+            return;
+        }
         if (!swing.active && countdown_ <= kSwingTime) begin_swing(server_);
         if (swing.active) swing.age += dt;
         if (countdown_ <= 0.0f || swing.age >= swing.duration) strike(Contact::Perfect);
@@ -798,6 +854,14 @@ void Rally::update(float dt) {
         if (net_touched_) since_net_ += dt;
 
         Swing& swing = swing_[index_of(side)];
+        if (control_[index_of(side)] == Control::Remote) {
+            if (swing.active) swing.age = std::min(swing.age + dt, swing.duration);
+            const bool passed = depth > meet_depth_ + 0.9f || since_hit_ > 6.0f || (net_touched_ && since_net_ > 0.8f);
+            remote_wait_ = passed ? remote_wait_ + dt : 0.0f;
+            if (remote_wait_ > kRemoteGrace) finish_point();
+            predict();
+            return;
+        }
         if (queued_[index_of(side)] && meeting_.time + queued_late_[index_of(side)] <= queued_duration_[index_of(side)]) {
             queued_[index_of(side)] = false;
             begin_swing(side, queued_duration_[index_of(side)]);

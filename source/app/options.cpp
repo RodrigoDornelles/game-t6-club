@@ -5,8 +5,8 @@
 #include <cstdio>
 #include <string_view>
 
-#include "app/layout.hpp"
-#include "app/screens.hpp"
+#include "t6club/app/layout.hpp"
+#include "t6club/app/screens.hpp"
 
 namespace T6::app {
 

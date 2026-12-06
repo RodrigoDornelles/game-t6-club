@@ -1,12 +1,12 @@
-#include "render/renderer.hpp"
+#include "t6club/render/renderer.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
-#include "base/math.hpp"
-#include "game/rally.hpp"
+#include "t6club/base/math.hpp"
+#include "t6club/game/rally.hpp"
 
 namespace T6::render {
 

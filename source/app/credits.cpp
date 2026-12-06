@@ -1,4 +1,4 @@
-#include "app/credits.hpp"
+#include "t6club/app/credits.hpp"
 
 #include <utility>
 

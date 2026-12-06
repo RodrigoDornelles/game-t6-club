@@ -1,6 +1,6 @@
-#include "assets/manifest.hpp"
+#include "t6club/assets/manifest.hpp"
 
-#include "assets/toml.hpp"
+#include "t6club/assets/toml.hpp"
 
 #include <algorithm>
 #include <array>

@@ -1,12 +1,15 @@
-#include "app/app.hpp"
+#include "t6club/app/app.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
 #include <utility>
 
-#include "app/screens.hpp"
-#include "app/demo_net.hpp"
-#include "assets/files.hpp"
+#include "t6club/app/layout.hpp"
+#include "t6club/app/screens.hpp"
+#include "t6club/app/demo_net.hpp"
+#include "t6club/assets/files.hpp"
 
 namespace T6::app {
 
@@ -51,6 +54,7 @@ constexpr std::array<ui::Hint, 4> kLookHints{{{"↑↓←→", "Orbit"}, {"Drag"
 
 constexpr float kStep = 1.0f / 60.0f;
 constexpr int kMaxFastForward = 60 * 900;
+constexpr std::string_view kOpponentLeft = "The other player left";
 // The camera of the backdrop starts as the broadcast one and then drifts: yaw swings about 0.5 rad each way, once every 31 s.
 constexpr float kSwayRate = 0.2f;
 constexpr float kSwayDrive = 0.07f;
@@ -168,6 +172,34 @@ void fast_forward(App& app, int steps, bool until_finished) {
     for (int i = 0; i < steps && !(until_finished && app.game.finished()); ++i) app.game.update({}, kStep);
 }
 
+// The other side left or stopped answering: back to the start, with the reason.
+void lose_versus_if_needed(App& app) {
+    if (app.net->playing() && !app.net->lost()) return;
+    app.versus = false;
+    app.net->leave();
+    go(app, Screen::Title);
+    push(app, Screen::LocalMatch);
+    app.notice = {kOpponentLeft, 0.0f};
+}
+
+// What the other machine did since the last frame, played here as they made it.
+void apply_incoming(App& app) {
+    for (const Net::Incoming& event : app.net->take_incoming()) {
+        switch (event.kind) {
+            case Net::Incoming::Kind::Swing: app.game.remote_swing(event.swing); break;
+            case Net::Incoming::Kind::Hit: app.game.remote_hit(event.hit, app.net->latency()); break;
+            case Net::Incoming::Kind::Point: app.game.remote_point(event.defender_won); break;
+        }
+    }
+}
+
+// What Home did this frame, for the other machine.
+void report_play(App& app) {
+    if (const auto swing = app.game.take_swing()) app.net->send(*swing);
+    if (const auto hit = app.game.take_hit()) app.net->send(*hit);
+    if (const auto point = app.game.take_point()) app.net->send_point(*point);
+}
+
 void open(App& app, std::string_view name) {
     const auto known = std::find(kDebugScreens.begin(), kDebugScreens.end(), name);
     const Screen which = known == kDebugScreens.end() ? Screen::Title : kDebugTargets[static_cast<std::size_t>(known - kDebugScreens.begin())];
@@ -189,9 +221,9 @@ void open(App& app, std::string_view name) {
         case Screen::Room:
             if (name == "guest") {
                 app.net->refresh();
-                app.net->join(0);
+                app.net->join(0, app.game.appearance(game::Side::Home));
             } else {
-                app.net->host({app.session.settings.match_style, app.session.settings.best_of});
+                app.net->host({app.session.settings.match_style, app.session.settings.best_of}, app.game.appearance(game::Side::Home));
             }
             push(app, which);
             break;
@@ -237,20 +269,56 @@ void pop(App& app) {
 void show_backdrop(App& app) {
     app.game.fitting_room(std::nullopt);
     app.game.set_strict(false);
+    app.game.set_reporting(false);
     app.game.restart(game::Lineup::cpu_vs_cpu(), app.settings().games(), app.frames + 1);
     app.game.set_camera(game::CameraStyle::Broadcast);
     app.backdrop = true;
 }
 
-void start_match(App& app, game::Lineup lineup) {
+void start_match(App& app, game::Lineup lineup, unsigned seed, game::Side first_server) {
     app.session.lineup = lineup;
+    app.versus = false;
+    app.game.set_reporting(false);
     app.game.fitting_room(std::nullopt);
     app.game.set_strict(app.settings().match_style == settings::MatchStyle::Hardcore);
-    app.game.restart(lineup, app.settings().games(), app.frames + 1);
+    app.game.restart(lineup, app.settings().games(), seed != 0 ? seed : app.frames + 1, first_server);
     app.game.set_camera(app.session.camera);
     app.backdrop = false;
     app.match = {};
     go(app, Screen::Match);
+}
+
+void start_versus(App& app) {
+    const RoomView& room = app.net->room();
+    const Seat& mine = room.seats[room.host ? 0 : 1];
+    const Seat& other = room.seats[room.host ? 1 : 0];
+    app.versus_names = {mine.name, other.name};
+    start_match(app, game::Lineup::one_vs_remote(), 0, room.host ? game::Side::Home : game::Side::Away);
+    game::Match& match = app.game.match();
+    match.pick_skin(game::Side::Away, other.look.skin);
+    match.set_skirt(game::Side::Away, other.look.skirt);
+    match.set_number(game::Side::Away, other.look.number);
+    match.reshape(game::Side::Away, other.look.shape);
+    app.game.set_reporting(true);
+    app.versus = true;
+}
+
+std::string_view short_name(const App& app, game::Side side) {
+    if (!app.versus) return short_name(app.session.lineup, side);
+    const std::string_view full{app.versus_names[game::index_of(side)].data()};
+    std::size_t size = std::min<std::size_t>(full.size(), 10);
+    while (size > 0 && size < full.size() && (static_cast<unsigned char>(full[size]) & 0xC0) == 0x80) --size;
+    return full.substr(0, size);
+}
+
+std::string_view full_name(const App& app, game::Side side) {
+    return app.versus ? std::string_view{app.versus_names[game::index_of(side)].data()} : full_name(app.session.lineup, side);
+}
+
+void leave_match(App& app) {
+    if (!app.versus) return;
+    app.versus = false;
+    app.net->leave();
 }
 
 void frame(App& app, const Controls& controls, float dt, ui::DrawList& list) {
@@ -271,7 +339,10 @@ void frame(App& app, const Controls& controls, float dt, ui::DrawList& list) {
     app.net->update(dt);
 
     if (app.backdrop && app.game.finished()) show_backdrop(app);
+    if (app.versus && top(app).screen != Screen::Finished) lose_versus_if_needed(app);
+    if (app.versus) apply_incoming(app);
     app.game.update(game_input(app, controls, screen_size), dt);
+    if (app.versus) report_play(app);
 
     const Screen screen = top(app).screen;
     const float fade_in = screen == Screen::Match ? 1.0f : ui::smooth(app.age / list.theme().fade_time);

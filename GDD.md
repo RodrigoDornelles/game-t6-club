@@ -1,7 +1,7 @@
 # Ping Pong — stroke, fairplay and strength design
 
 How a stroke is made, what it costs, and how playing clean or dirty changes the opponent. Everything numeric lives in one table
-(`include/game/moves.hpp`, `kMoves`) plus a handful of constants named in the sections below; tuning is editing numbers.
+(`include/t6club/game/moves.hpp`, `kMoves`) plus a handful of constants named in the sections below; tuning is editing numbers.
 
 ## 1. Pillars
 
@@ -286,9 +286,9 @@ with a stroke the receiver cannot return.
 
 | What | Where |
 | --- | --- |
-| stroke table, `Chord`, `Dir`, `Aim`, `Window` | `include/game/moves.hpp` |
-| reading the buttons, arrows and stick (`Pad`, `Key`) | `include/game/behavior/controller.hpp`, `source/game/behavior/controller.cpp`, `include/game/moves.hpp` |
-| rally: commit, jump, meters, bot choice, reach, balance | `include/game/rally.hpp`, `source/game/rally.cpp` |
+| stroke table, `Chord`, `Dir`, `Aim`, `Window` | `include/t6club/game/moves.hpp` |
+| reading the buttons, arrows and stick (`Pad`, `Key`) | `include/t6club/game/behavior/controller.hpp`, `source/game/behavior/controller.cpp`, `include/t6club/game/moves.hpp` |
+| rally: commit, jump, meters, bot choice, reach, balance | `include/t6club/game/rally.hpp`, `source/game/rally.cpp` |
 | body: hold tension, jump, tendency, lean over the table | `source/game/animator.cpp` |
 | input wiring, logging of every stroke | `source/game/game.cpp`, `source/libretro/core.cpp` |
 

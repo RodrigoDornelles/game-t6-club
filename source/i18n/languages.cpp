@@ -1,9 +1,9 @@
-#include "i18n/languages.hpp"
+#include "t6club/i18n/languages.hpp"
 
 #include <array>
 
-#include "assets/files.hpp"
-#include "assets/layout.hpp"
+#include "t6club/assets/files.hpp"
+#include "t6club/assets/layout.hpp"
 
 namespace T6::i18n {
 

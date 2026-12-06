@@ -1,9 +1,9 @@
-#include "game/pose.hpp"
+#include "t6club/game/pose.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-#include "game/body.hpp"
+#include "t6club/game/body.hpp"
 
 namespace T6::game {
 

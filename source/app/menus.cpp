@@ -6,10 +6,10 @@
 #include <string>
 #include <string_view>
 
-#include "app/layout.hpp"
-#include "app/match_rules.hpp"
-#include "app/screens.hpp"
-#include "i18n/catalog.hpp"
+#include "t6club/app/layout.hpp"
+#include "t6club/app/match_rules.hpp"
+#include "t6club/app/screens.hpp"
+#include "t6club/i18n/catalog.hpp"
 
 namespace T6::app {
 
@@ -269,7 +269,7 @@ void resume(App& app) {
 
 void enter_pause(App& app) {
     app.camera_glance = 0.0f;
-    app.game.pause();
+    if (!app.versus) app.game.pause();
 }
 
 void run_pause(App& app, const ui::NavInput& in, ui::DrawList& list) {
@@ -311,7 +311,10 @@ void run_pause(App& app, const ui::NavInput& in, ui::DrawList& list) {
         case kLook: look_around(app); break;
         case kCombos: push(app, Screen::Combos); return;
         case kOptions: push(app, Screen::Options); return;
-        case kQuit: go(app, Screen::Title); return;
+        case kQuit:
+            leave_match(app);
+            go(app, Screen::Title);
+            return;
         default: break;
     }
 
@@ -350,12 +353,28 @@ void run_finished(App& app, const ui::NavInput& in, ui::DrawList& list) {
 
     const int chosen = navigate(app, items, in.move, in);
     if (chosen >= 0) {
-        if (chosen == 0) start_match(app, lineup);
-        else go(app, Screen::Title);
+        if (app.versus) {
+            const bool again = chosen == 0;
+            app.versus = false;
+            if (again) {
+                app.net->finish();
+                go(app, Screen::Title);
+                push(app, Screen::LocalMatch);
+                push(app, Screen::Multiplayer);
+                push(app, Screen::Room);
+            } else {
+                app.net->leave();
+                go(app, Screen::Title);
+            }
+        } else if (chosen == 0) {
+            start_match(app, lineup);
+        } else {
+            go(app, Screen::Title);
+        }
         return;
     }
 
-    const std::string title = i18n::format("{0} wins", {i18n::tr(full_name(lineup, winner))});
+    const std::string title = i18n::format("{0} wins", {i18n::tr(full_name(app, winner))});
     const std::string best = i18n::format("Best of {0}", {std::to_string(score.best_of())});
     const std::string games = std::to_string(score.games(game::Side::Home)) + " – " + std::to_string(score.games(game::Side::Away));
     const std::string last = i18n::format("Last game {0} – {1}", {std::to_string(score.last_game_points(game::Side::Home)), std::to_string(score.last_game_points(game::Side::Away))});
@@ -365,7 +384,7 @@ void run_finished(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const Rect score_box{content.x, content.y + 96.0f, content.w, 90.0f};
     list.label(score_box, ui::TextStyle::Display, games, theme.ink, ui::Align::Center);
     list.label({content.x, score_box.bottom() + 6.0f, content.w, 28.0f}, ui::TextStyle::Caption, last, theme.muted, ui::Align::Center);
-    ui::draw(list, ui::Button{"Rematch", true}, items[0], app.focus.emphasis(0));
+    ui::draw(list, ui::Button{app.versus ? "Back to the room" : "Rematch", true}, items[0], app.focus.emphasis(0));
     ui::draw(list, ui::Button{"Menu", false}, items[1], app.focus.emphasis(1));
 }
 

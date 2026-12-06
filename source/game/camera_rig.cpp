@@ -1,4 +1,4 @@
-#include "game/camera_rig.hpp"
+#include "t6club/game/camera_rig.hpp"
 
 #include <algorithm>
 #include <cmath>

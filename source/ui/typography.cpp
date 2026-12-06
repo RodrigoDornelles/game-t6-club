@@ -1,6 +1,6 @@
-#include "ui/typography.hpp"
+#include "t6club/ui/typography.hpp"
 
-#include "i18n/catalog.hpp"
+#include "t6club/i18n/catalog.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -3,10 +3,10 @@
 #include <string>
 #include <string_view>
 
-#include "app/layout.hpp"
-#include "app/match_rules.hpp"
-#include "app/screens.hpp"
-#include "i18n/catalog.hpp"
+#include "t6club/app/layout.hpp"
+#include "t6club/app/match_rules.hpp"
+#include "t6club/app/screens.hpp"
+#include "t6club/i18n/catalog.hpp"
 
 namespace T6::app {
 
@@ -60,7 +60,7 @@ void run_multiplayer(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const std::array<Rect, kMultiplayerItems> items{Rect{area.x, area.y, area.w, ui::kButtonHeight}, Rect{area.x, area.y + ui::kButtonHeight + kGap, area.w, ui::kButtonHeight}};
     const int chosen = navigate(app, items, in.move, in);
     if (chosen == kCreate) {
-        app.net->host(config_of(app.session.settings));
+        app.net->host(config_of(app.session.settings), app.game.appearance(game::Side::Home));
         push(app, Screen::Room);
         return;
     }
@@ -101,7 +101,8 @@ void run_browse(App& app, const ui::NavInput& in, ui::DrawList& list) {
     if (chosen == 0) {
         app.net->refresh();
     } else if (chosen > 0) {
-        app.net->join(static_cast<std::size_t>(chosen - 1));
+        app.net->join(static_cast<std::size_t>(chosen - 1), app.game.appearance(game::Side::Home));
+        pop(app);
         push(app, Screen::Room);
         return;
     }
@@ -138,7 +139,8 @@ void run_room(App& app, const ui::NavInput& in, ui::DrawList& list) {
         const settings::Settings saved = app.session.settings;
         app.session.settings.match_style = room.config.style;
         app.session.settings.best_of = room.config.best_of;
-        start_match(app, game::Lineup::one_vs_two());
+        if (net.playing()) start_versus(app);
+        else start_match(app, game::Lineup::one_vs_two());
         app.session.settings = saved;
         return;
     }
@@ -159,7 +161,7 @@ void run_room(App& app, const ui::NavInput& in, ui::DrawList& list) {
     std::array<std::string_view, 2> names;
     for (std::size_t i = 0; i < 2; ++i) {
         const Seat& seat = room.seats[i];
-        names[i] = seat.present ? view_of(seat.name) : "Waiting for a player…";
+        names[i] = seat.present ? view_of(seat.name) : room.connecting ? "Connecting…" : "Waiting for a player…";
         statuses[i] = !seat.present ? "" : i == 0 ? "Host" : seat.ready ? "Ready" : "Not ready";
     }
     const std::array<ui::KeyValue, 2> seats{{{names[0], statuses[0]}, {names[1], statuses[1]}}};

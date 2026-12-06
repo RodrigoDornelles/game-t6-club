@@ -1,4 +1,4 @@
-#include "game/behavior/footwork.hpp"
+#include "t6club/game/behavior/footwork.hpp"
 
 #include <algorithm>
 #include <cmath>

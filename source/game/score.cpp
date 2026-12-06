@@ -1,4 +1,4 @@
-#include "game/score.hpp"
+#include "t6club/game/score.hpp"
 
 #include <algorithm>
 

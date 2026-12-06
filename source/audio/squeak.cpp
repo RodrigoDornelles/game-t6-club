@@ -1,4 +1,4 @@
-#include "audio/squeak.hpp"
+#include "t6club/audio/squeak.hpp"
 
 #include <cmath>
 

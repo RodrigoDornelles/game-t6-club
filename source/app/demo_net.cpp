@@ -1,4 +1,4 @@
-#include "app/demo_net.hpp"
+#include "t6club/app/demo_net.hpp"
 
 #include <algorithm>
 #include <string_view>
@@ -29,7 +29,7 @@ void DemoNet::update(float dt) {
     if (!room_.open) return;
     clock_ += dt;
     if (room_.host) {
-        if (clock_ >= kGuestArrives && !room_.seats[1].present) room_.seats[1] = {name_of("Ana"), true, false};
+        if (clock_ >= kGuestArrives && !room_.seats[1].present) room_.seats[1] = {name_of("Ana"), true, false, game::appearance_for(game::Body::Feminine)};
         if (clock_ >= kGuestReady && room_.seats[1].present) room_.seats[1].ready = true;
         return;
     }
@@ -46,24 +46,24 @@ void DemoNet::refresh() {
     listing_age_ = 0.0f;
 }
 
-void DemoNet::host(const RoomConfig& config) {
+void DemoNet::host(const RoomConfig& config, const game::Appearance& look) {
     room_ = {};
     room_.open = true;
     room_.host = true;
     room_.config = config;
-    room_.seats[0] = {name_of("You"), true, true};
+    room_.seats[0] = {name_of("You"), true, true, look};
     clock_ = 0.0f;
     starting_ = false;
 }
 
-void DemoNet::join(std::size_t room) {
+void DemoNet::join(std::size_t room, const game::Appearance& look) {
     if (room >= rooms_.size() || rooms_[room].block != Block::Open) return;
     room_ = {};
     room_.open = true;
     room_.host = false;
     room_.config = {settings::MatchStyle::Hardcore, settings::BestOf::Five};
-    room_.seats[0] = {rooms_[room].host, true, true};
-    room_.seats[1] = {name_of("You"), true, false};
+    room_.seats[0] = {rooms_[room].host, true, true, game::appearance_for(game::Body::Masculine)};
+    room_.seats[1] = {name_of("You"), true, false, look};
     clock_ = 0.0f;
     starting_ = false;
     guest_ready_ = false;

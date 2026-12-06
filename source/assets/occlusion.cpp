@@ -1,4 +1,4 @@
-#include "assets/occlusion.hpp"
+#include "t6club/assets/occlusion.hpp"
 
 #include <algorithm>
 #include <array>
@@ -7,7 +7,7 @@
 #include <vector>
 #include <meshoptimizer.h>
 
-#include "assets/mesh_geometry.hpp"
+#include "t6club/assets/mesh_geometry.hpp"
 
 namespace T6::assets {
 

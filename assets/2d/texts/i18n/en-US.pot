@@ -584,3 +584,13 @@ msgstr ""
 
 msgid "Play over the network"
 msgstr ""
+
+msgid "Connecting…"
+msgstr ""
+
+
+msgid "The other player left"
+msgstr ""
+
+msgid "Back to the room"
+msgstr ""

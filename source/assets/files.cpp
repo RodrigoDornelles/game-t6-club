@@ -1,4 +1,4 @@
-#include "assets/files.hpp"
+#include "t6club/assets/files.hpp"
 
 #include <cstdio>
 #include <memory>

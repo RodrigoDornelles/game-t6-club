@@ -1,4 +1,4 @@
-#include "game/skeleton.hpp"
+#include "t6club/game/skeleton.hpp"
 
 namespace T6::game {
 

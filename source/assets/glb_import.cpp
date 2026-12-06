@@ -1,4 +1,4 @@
-#include "assets/glb_import.hpp"
+#include "t6club/assets/glb_import.hpp"
 
 #include <algorithm>
 #include <cmath>

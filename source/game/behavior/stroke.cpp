@@ -1,4 +1,4 @@
-#include "game/behavior/stroke.hpp"
+#include "t6club/game/behavior/stroke.hpp"
 
 #include <algorithm>
 #include <cmath>

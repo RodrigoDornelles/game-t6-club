@@ -1,9 +1,9 @@
-#include "game/animator.hpp"
+#include "t6club/game/animator.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-#include "game/body.hpp"
+#include "t6club/game/body.hpp"
 
 namespace T6::game {
 

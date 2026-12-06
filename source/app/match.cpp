@@ -1,9 +1,9 @@
 #include <algorithm>
 #include <string>
 
-#include "app/layout.hpp"
-#include "app/screens.hpp"
-#include "i18n/catalog.hpp"
+#include "t6club/app/layout.hpp"
+#include "t6club/app/screens.hpp"
+#include "t6club/i18n/catalog.hpp"
 
 namespace T6::app {
 
@@ -34,7 +34,6 @@ void say(MatchState& match, const std::string& text) {
 void announce(App& app) {
     MatchState& match = app.match;
     const game::Score& score = app.game.score();
-    const game::Lineup& lineup = app.session.lineup;
 
     int stakes = 0;
     game::Side holder = game::Side::Home;
@@ -48,13 +47,13 @@ void announce(App& app) {
     if (stakes > match.stakes) app.play(stakes == 1 ? Cue::GamePoint : Cue::MatchPoint);
     else if (app.game.rally().points() != match.seen_points) app.play(Cue::PointScored);
     match.seen_points = app.game.rally().points();
-    if (stakes > match.stakes) say(match, i18n::format("{0} · {1}", {i18n::tr(kStakes[static_cast<std::size_t>(stakes)]), i18n::tr(full_name(lineup, holder))}));
+    if (stakes > match.stakes) say(match, i18n::format("{0} · {1}", {i18n::tr(kStakes[static_cast<std::size_t>(stakes)]), i18n::tr(full_name(app, holder))}));
     match.stakes = stakes;
 
     const unsigned games = score.games(game::Side::Home) + score.games(game::Side::Away);
     if (games > match.games_played && !score.finished()) {
         const game::Side taker = score.last_game_points(game::Side::Home) > score.last_game_points(game::Side::Away) ? game::Side::Home : game::Side::Away;
-        say(match, i18n::format("Game to {0} · {1} – {2}", {i18n::tr(full_name(lineup, taker)), std::to_string(score.games(game::Side::Home)), std::to_string(score.games(game::Side::Away))}));
+        say(match, i18n::format("Game to {0} · {1} – {2}", {i18n::tr(full_name(app, taker)), std::to_string(score.games(game::Side::Home)), std::to_string(score.games(game::Side::Away))}));
     }
     match.games_played = games;
     match.toast_age += app.dt;
@@ -120,8 +119,7 @@ void run_match(App& app, const ui::NavInput&, ui::DrawList& list) {
     announce(app);
     track_strokes(app);
     const game::Score& score = game.score();
-    const game::Lineup& lineup = app.session.lineup;
-    ui::draw(list, ui::ScorePill{short_name(lineup, game::Side::Home), short_name(lineup, game::Side::Away), static_cast<int>(score.points(game::Side::Home)),
+    ui::draw(list, ui::ScorePill{short_name(app, game::Side::Home), short_name(app, game::Side::Away), static_cast<int>(score.points(game::Side::Home)),
                                  static_cast<int>(score.points(game::Side::Away)), static_cast<int>(score.server())});
     if (app.match.toast_age < kToastLife) ui::draw(list, ui::Toast{app.match.toast, app.match.toast_age, kToastLife});
     draw_stroke_labels(app, list);

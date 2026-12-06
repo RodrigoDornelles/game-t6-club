@@ -1,4 +1,4 @@
-#include "assets/subdivide.hpp"
+#include "t6club/assets/subdivide.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <utility>
 
-#include "assets/mesh_geometry.hpp"
+#include "t6club/assets/mesh_geometry.hpp"
 
 namespace T6::assets {
 

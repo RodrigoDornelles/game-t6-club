@@ -1,4 +1,4 @@
-#include "assets/skin_import.hpp"
+#include "t6club/assets/skin_import.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #define STBI_NO_LINEAR
 #include <stb_image.h>
 
-#include "assets/files.hpp"
+#include "t6club/assets/files.hpp"
 
 namespace T6::assets {
 

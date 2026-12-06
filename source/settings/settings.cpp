@@ -1,4 +1,4 @@
-#include "settings/settings.hpp"
+#include "t6club/settings/settings.hpp"
 
 #include <algorithm>
 #include <charconv>

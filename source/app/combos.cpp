@@ -1,12 +1,12 @@
-#include "app/combos.hpp"
+#include "t6club/app/combos.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <string_view>
 
-#include "game/behavior/controller.hpp"
-#include "i18n/catalog.hpp"
+#include "t6club/game/behavior/controller.hpp"
+#include "t6club/i18n/catalog.hpp"
 
 namespace T6::app {
 
