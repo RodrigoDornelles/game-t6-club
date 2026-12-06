@@ -34,7 +34,9 @@ void show_notice(App& app, std::string_view text);
 void draw_notice(const App& app, ui::DrawList& list);
 
 void run_multiplayer(App& app, const ui::NavInput& in, ui::DrawList& list);
+void enter_create(App& app);
 void enter_browse(App& app);
+void run_create(App& app, const ui::NavInput& in, ui::DrawList& list);
 void run_browse(App& app, const ui::NavInput& in, ui::DrawList& list);
 void enter_room(App& app);
 void run_room(App& app, const ui::NavInput& in, ui::DrawList& list);

@@ -18,7 +18,8 @@ public:
     void refresh() override;
     Listing listing() const override { return listing_; }
     std::span<const RoomEntry> rooms() const override { return {rooms_.data(), demo_ ? rooms_.size() : 0}; }
-    void host(const RoomConfig& config, const game::Appearance& look) override;
+    unsigned relays() const override { return static_cast<unsigned>(kRelayNames.size()); }
+    void host(const RoomConfig& config, const game::Appearance& look, unsigned relay) override;
     void join(std::size_t room, const game::Appearance& look) override;
     void leave() override;
     const RoomView& room() const override { return room_; }

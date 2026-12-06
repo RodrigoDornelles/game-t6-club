@@ -22,8 +22,12 @@ enum class Block : std::uint8_t { Open, Password, Version, Game, Full };
 
 using Name = std::array<char, 24>;
 
+inline constexpr std::array<std::string_view, 5> kRelayNames{"Off", "SAO PAULO", "NEW YORK", "MADRID", "SINGAPORE"};
+
 struct RoomEntry {
     Name host{};
+    // Where it is played from, in capitals: the relay's city (SAO PAULO), the host's country, or WEB for a room of the browser.
+    Name server{};
     unsigned players = 1;
     unsigned limit = 2;
     Block block = Block::Open;
@@ -64,11 +68,17 @@ public:
     virtual Listing listing() const = 0;
     virtual std::span<const RoomEntry> rooms() const = 0;
 
-    // `look` is how this player appears to the other one.
-    virtual void host(const RoomConfig& config, const game::Appearance& look) = 0;
+    // The relays a room can be hosted through, as kRelayNames lists them: the first is none, so a frontend that has no relays (the browser
+    // meets its players over WebRTC) says 0 and hosts without one.
+    virtual unsigned relays() const { return 0; }
+    // `look` is how this player appears to the other one; `relay` an index of kRelayNames, below relays().
+    virtual void host(const RoomConfig& config, const game::Appearance& look, unsigned relay) = 0;
     virtual void join(std::size_t room, const game::Appearance& look) = 0;
     virtual void leave() = 0;
     virtual const RoomView& room() const = 0;
+    // A frontend that makes the sessions itself (RetroArch's Netplay menu) leaves the room open when it connects: the game takes it over
+    // with how this player looks and the match they chose, and the room's screen goes on from there.
+    virtual void adopt(const RoomConfig&, const game::Appearance&) {}
 
     // The host changes the options; a guest marks themselves ready or not.
     virtual void configure(const RoomConfig& config) = 0;
@@ -97,6 +107,8 @@ public:
     virtual float latency() const { return 0.0f; }
     // The other side stopped answering or left.
     virtual bool lost() const { return false; }
+    // A room that was joined could not be reached, or closed before the match: true until the next join.
+    virtual bool failed() const { return false; }
     // The match is over: back to the room, with everybody not ready.
     virtual void finish() {}
 };

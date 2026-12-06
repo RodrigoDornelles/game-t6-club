@@ -24,19 +24,22 @@ public:
     // Gives the frontend the netpacket callbacks; call it from retro_set_environment.
     static void register_packets(Environment environment);
 
-    RoomsNet(Environment environment, std::string core_name, std::string core_version);
+    // `stock` is a frontend without rooms of its own to offer (RetroArch): its Netplay menu makes the session and the game takes it over.
+    RoomsNet(Environment environment, std::string core_name, std::string core_version, bool stock = false);
     ~RoomsNet() override;
     RoomsNet(const RoomsNet&) = delete;
     RoomsNet& operator=(const RoomsNet&) = delete;
 
-    app::Link link() const override { return app::Link::Rooms; }
+    app::Link link() const override { return stock_ ? app::Link::Stock : app::Link::Rooms; }
     void update(float dt) override;
     void refresh() override;
     app::Listing listing() const override { return listing_; }
     std::span<const app::RoomEntry> rooms() const override { return entries_; }
-    void host(const app::RoomConfig& config, const game::Appearance& look) override;
+    unsigned relays() const override;
+    void host(const app::RoomConfig& config, const game::Appearance& look, unsigned relay) override;
     void join(std::size_t room, const game::Appearance& look) override;
     void leave() override;
+    void adopt(const app::RoomConfig& config, const game::Appearance& look) override;
     const app::RoomView& room() const override { return room_; }
     void configure(const app::RoomConfig& config) override;
     void ready(bool on) override;
@@ -50,6 +53,7 @@ public:
     std::span<const Incoming> take_incoming() override;
     float latency() const override { return latency_; }
     bool lost() const override { return lost_; }
+    bool failed() const override { return failed_; }
     void finish() override;
 
     // The netpacket callbacks, called through the plain functions the frontend holds.
@@ -79,6 +83,8 @@ private:
     Environment environment_;
     std::string core_name_;
     std::string core_version_;
+    bool stock_ = false;
+    bool greet_ = false;
     std::string own_name_;
     game::Appearance own_look_{};
 
@@ -96,6 +102,7 @@ private:
     bool starting_ = false;
     bool playing_ = false;
     bool lost_ = false;
+    bool failed_ = false;
     std::vector<Incoming> incoming_;
     std::vector<Incoming> handed_;
     float clock_ = 0.0f;

@@ -24,8 +24,8 @@
 
 namespace T6::app {
 
-enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Options, Language, Setup, Credits, Match, Pause, Finished, Multiplayer, Browse, Room };
-inline constexpr std::size_t kScreenCount = 14;
+enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Options, Language, Setup, Credits, Match, Pause, Finished, Multiplayer, Create, Browse, Room };
+inline constexpr std::size_t kScreenCount = 15;
 
 // One frame of everything the frontend is holding. `nav` is for the menus (its pointer included), `input` for the match and the camera;
 // `start` is on both because START opens the pause menu in a match and confirms in a menu.
@@ -157,6 +157,8 @@ struct App {
     // Counts frames; it is what new matches are seeded with.
     unsigned frames = 0;
     float clock = 0.0f;
+    // Where a room is hosted through, an index of kRelayNames: Sao Paulo, as the other games of the frontend start.
+    unsigned relay = 1;
     bool start_held = false;
     bool start_pressed = false;
     // True while the title's quiet match (and its slow camera) is what the scene shows.

@@ -15,6 +15,12 @@ msgstr ""
 msgid "Shadows"
 msgstr ""
 
+msgid "The server keeps the two of you in touch."
+msgstr ""
+
+msgid "Server"
+msgstr ""
+
 msgid "Off"
 msgstr ""
 
@@ -550,6 +556,9 @@ msgid "Loading…"
 msgstr ""
 
 msgid "Could not read the list"
+msgstr ""
+
+msgid "Could not join the room"
 msgstr ""
 
 msgid "No rooms yet"

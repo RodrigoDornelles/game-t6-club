@@ -38,12 +38,13 @@ constexpr std::array<ScreenSpec, kScreenCount> kScreens{{
     {enter_pause, run_pause, true},
     {nothing, run_finished, false},
     {nothing, run_multiplayer, false},
+    {enter_create, run_create, false},
     {enter_browse, run_browse, false},
     {enter_room, run_room, false},
 }};
 
-constexpr std::array<std::string_view, 14> kDebugScreens{"title", "localmatch", "customize", "combos", "options", "language", "setup", "credits", "pause", "finished", "multiplayer", "browse", "room", "guest"};
-constexpr std::array<Screen, 14> kDebugTargets{Screen::Title, Screen::LocalMatch, Screen::Customize, Screen::Combos, Screen::Options, Screen::Language, Screen::Setup, Screen::Credits, Screen::Pause, Screen::Finished, Screen::Multiplayer, Screen::Browse, Screen::Room, Screen::Room};
+constexpr std::array<std::string_view, 15> kDebugScreens{"title", "localmatch", "customize", "combos", "options", "language", "setup", "credits", "pause", "finished", "multiplayer", "create", "browse", "room", "guest"};
+constexpr std::array<Screen, 15> kDebugTargets{Screen::Title, Screen::LocalMatch, Screen::Customize, Screen::Combos, Screen::Options, Screen::Language, Screen::Setup, Screen::Credits, Screen::Pause, Screen::Finished, Screen::Multiplayer, Screen::Create, Screen::Browse, Screen::Room, Screen::Room};
 
 // The camera turns 1.6 rad/s at full stick (OrbitCamera keeps its rate private).
 constexpr float kDragTurn = base::kPi;
@@ -223,7 +224,7 @@ void open(App& app, std::string_view name) {
                 app.net->refresh();
                 app.net->join(0, app.game.appearance(game::Side::Home));
             } else {
-                app.net->host({app.session.settings.match_style, app.session.settings.best_of}, app.game.appearance(game::Side::Home));
+                app.net->host({app.session.settings.match_style, app.session.settings.best_of}, app.game.appearance(game::Side::Home), 0);
             }
             push(app, which);
             break;

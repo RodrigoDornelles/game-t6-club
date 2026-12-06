@@ -1,7 +1,10 @@
 #include "t6club/app/lobby_json.hpp"
 
+#include <array>
+#include <cctype>
 #include <charconv>
 #include <optional>
+#include <utility>
 
 namespace T6::app {
 
@@ -99,6 +102,10 @@ void assign(LobbyRoom& room, const std::string& key, const std::string& value) {
     else if (key == "core_name") room.core_name = value;
     else if (key == "core_version") room.core_version = value;
     else if (key == "ip") room.host = value;
+    else if (key == "country") room.country = value;
+    else if (key == "host_method") room.host_method = number_of(value);
+    else if (key == "mitm_ip") room.relay_host = value;
+    else if (key == "mitm_port") room.relay_port = number_of(value);
     else if (key == "mitm_session") room.mitm_session = value;
     else if (key == "port") room.port = number_of(value);
     else if (key == "player_count") room.players = number_of(value);
@@ -142,6 +149,21 @@ bool read_entry(Reader& in, LobbyRoom& room) {
     return true;
 }
 
+}
+
+std::string server_of(const LobbyRoom& room) {
+    const auto upper = [](std::string text) {
+        for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return text;
+    };
+    if (!room.relayed()) return room.country.empty() ? "WEB" : upper(room.country);
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 4> kRegions{{
+        {"southamerica-east1.", "SAO PAULO"}, {"us-east1.", "NEW YORK"}, {"europe-west1.", "MADRID"}, {"asia-southeast1.", "SINGAPORE"}}};
+    const std::string address = upper(room.relay_host);
+    for (const auto& [prefix, name] : kRegions) {
+        if (address.starts_with(upper(std::string{prefix}))) return std::string{name};
+    }
+    return upper(room.relay_host.substr(0, room.relay_host.find('.')));
 }
 
 std::vector<LobbyRoom> parse_lobby(std::string_view json) {

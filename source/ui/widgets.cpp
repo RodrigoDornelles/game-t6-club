@@ -166,6 +166,26 @@ void draw(DrawList& list, const Button& button, Rect area, float focus) {
     list.label(r, TextStyle::Strong, button.label, button.primary ? theme.on_accent : theme.ink, Align::Center);
 }
 
+void draw(DrawList& list, const Entry& entry, Rect area, float focus) {
+    const Theme& theme = list.theme();
+    const float lift = entry.disabled ? 0.0f : focus;
+    const Rect r = area.scaled(1.0f + theme.focus_scale * lift);
+    const float radius = r.h * 0.3f;
+    constexpr float kPad = 20.0f;
+    list.rect(r, entry.disabled ? theme.inert : theme.card, radius);
+    list.outline(r, entry.disabled ? theme.line : theme.track, 1.5f, radius);
+    if (!entry.disabled) {
+        const float gap = 4.0f;
+        list.outline(r.inset(-(gap + theme.focus_ring)), theme.accent.faded(focus), theme.focus_ring, radius + gap + theme.focus_ring);
+    }
+    const Rect inner = r.inset(kPad, 0.0f);
+    const Color quiet = entry.disabled ? theme.inert_ink : theme.muted;
+    list.label(inner, TextStyle::Strong, entry.label, entry.disabled ? theme.inert_ink : theme.ink, Align::Left);
+    list.label(inner, TextStyle::Body, entry.detail, quiet, Align::Right);
+    const Rect column{inner.right() - kEntryDetailWidth - kEntryColumnWidth, inner.y, kEntryColumnWidth, inner.h};
+    list.label(column, TextStyle::Body, entry.column, quiet, Align::Center);
+}
+
 void draw(DrawList& list, const Pick& pick, Rect area, float focus) {
     const Theme& theme = list.theme();
     if (pick.disabled) {

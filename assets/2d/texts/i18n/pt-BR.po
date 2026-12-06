@@ -15,6 +15,12 @@ msgstr "Áudio"
 msgid "Shadows"
 msgstr "Sombras"
 
+msgid "The server keeps the two of you in touch."
+msgstr "O servidor mantém vocês dois em contato"
+
+msgid "Server"
+msgstr "Servidor"
+
 msgid "Off"
 msgstr "Desligado"
 
@@ -551,6 +557,9 @@ msgstr "Carregando…"
 
 msgid "Could not read the list"
 msgstr "Não foi possível ler a lista"
+
+msgid "Could not join the room"
+msgstr "Não foi possível entrar na sala"
 
 msgid "No rooms yet"
 msgstr "Nenhuma sala ainda"

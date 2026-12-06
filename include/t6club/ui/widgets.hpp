@@ -28,6 +28,18 @@ struct Card {
 };
 void draw(DrawList& list, const Card& card, Rect area, float focus);
 
+// One line of a list: the name on the left, then a column centred on itself and a short note at the right edge, in a quiet card that rings
+// when focused. The columns are the same width in every line, so they line up down the list. Disabled is greyed.
+struct Entry {
+    std::string_view label;
+    std::string_view column;
+    std::string_view detail;
+    bool disabled = false;
+};
+inline constexpr float kEntryColumnWidth = 170.0f;
+inline constexpr float kEntryDetailWidth = 64.0f;
+void draw(DrawList& list, const Entry& entry, Rect area, float focus);
+
 // A big tile to pick one of a few values side by side: the title, a line under it, and a filled look when it is the chosen one.
 struct Pick {
     std::string_view title;

@@ -41,12 +41,12 @@ void DemoNet::update(float dt) {
 
 void DemoNet::refresh() {
     if (!demo_) return;
-    rooms_ = {RoomEntry{name_of("Rafa"), 1, 2, Block::Open}, RoomEntry{name_of("Lia"), 2, 2, Block::Full}, RoomEntry{name_of("Gui"), 1, 2, Block::Password}};
+    rooms_ = {RoomEntry{name_of("Rafa"), name_of("WEB"), 1, 2, Block::Open}, RoomEntry{name_of("Lia"), name_of("SAO PAULO"), 2, 2, Block::Full}, RoomEntry{name_of("Gui"), name_of("WEB"), 1, 2, Block::Password}};
     listing_ = Listing::Loading;
     listing_age_ = 0.0f;
 }
 
-void DemoNet::host(const RoomConfig& config, const game::Appearance& look) {
+void DemoNet::host(const RoomConfig& config, const game::Appearance& look, unsigned) {
     room_ = {};
     room_.open = true;
     room_.host = true;

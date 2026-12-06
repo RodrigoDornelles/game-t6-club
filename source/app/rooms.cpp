@@ -18,7 +18,11 @@ constexpr float kWindowWidth = 620.0f;
 constexpr float kGap = 14.0f;
 constexpr float kHeader = 76.0f;
 constexpr float kNoteHeight = 70.0f;
-constexpr std::size_t kVisibleRooms = 5;
+constexpr float kRowGap = 8.0f;
+constexpr float kRefreshWidth = 130.0f;
+constexpr float kRefreshHeight = 40.0f;
+constexpr std::size_t kVisibleRooms = 6;
+constexpr std::string_view kCouldNotJoin = "Could not join the room";
 constexpr std::string_view kStockMessage = "Host or join a match from the Netplay menu of RetroArch.";
 constexpr std::string_view kStockNote = "Matches over the network are made outside the game.";
 
@@ -44,6 +48,11 @@ void run_multiplayer(App& app, const ui::NavInput& in, ui::DrawList& list) {
         pop(app);
         return;
     }
+    if (stock && app.net->room().open) {
+        app.net->adopt(config_of(app.session.settings), app.game.appearance(game::Side::Home));
+        push(app, Screen::Room);
+        return;
+    }
 
     const float content = stock ? kNoteHeight + 40.0f : 2.0f * ui::kButtonHeight + kGap;
     const Rect window = window_of(list, content);
@@ -60,8 +69,7 @@ void run_multiplayer(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const std::array<Rect, kMultiplayerItems> items{Rect{area.x, area.y, area.w, ui::kButtonHeight}, Rect{area.x, area.y + ui::kButtonHeight + kGap, area.w, ui::kButtonHeight}};
     const int chosen = navigate(app, items, in.move, in);
     if (chosen == kCreate) {
-        app.net->host(config_of(app.session.settings), app.game.appearance(game::Side::Home));
-        push(app, Screen::Room);
+        push(app, Screen::Create);
         return;
     }
     if (chosen == kFind) {
@@ -71,6 +79,50 @@ void run_multiplayer(App& app, const ui::NavInput& in, ui::DrawList& list) {
     ui::draw(list, ui::Button{"Create room", true}, items[kCreate], app.focus.emphasis(kCreate));
     ui::draw(list, ui::Button{"Find room"}, items[kFind], app.focus.emphasis(kFind));
     constexpr std::array<ui::Hint, 3> hints{{kMoveHint, kSelectHint, kBackHint}};
+    if (hint_bar(list, hints, in.pointer, window.x) == kBackHint.key) pop(app);
+}
+
+enum CreateItem : int { kServer, kGo, kCreateItems };
+
+void enter_create(App& app) { app.focus.set(kGo); }
+
+void run_create(App& app, const ui::NavInput& in, ui::DrawList& list) {
+    const ui::Theme& theme = list.theme();
+    if (in.back) {
+        pop(app);
+        return;
+    }
+    const float content = 2.0f * ui::kButtonHeight + kGap;
+    const Rect window = window_of(list, content);
+    list.scrim(theme.veil.faded(0.8f));
+    const Rect area = ui::draw(list, ui::Panel{"Create room", "The server keeps the two of you in touch."}, window);
+
+    const unsigned relays = app.net->relays();
+    const bool choosable = relays > 1;
+    const std::string_view server = !choosable ? "WEB" : app.relay == 0 ? i18n::tr(kRelayNames[0]) : kRelayNames[app.relay];
+    const ui::Choice server_row{"Server", server, "", choosable};
+    const std::array<Rect, kCreateItems> items{Rect{area.x, area.y, area.w, ui::kButtonHeight}, Rect{area.x, area.y + ui::kButtonHeight + kGap, area.w, ui::kButtonHeight}};
+
+    int step = choosable && app.focus.current() == kServer ? in.horizontal() : 0;
+    if (choosable && in.pointer.tapped() && ui::hit(items, in.pointer.at) == kServer) {
+        const ui::ChoiceButtons buttons = ui::choice_buttons(list, server_row, items[kServer]);
+        if (buttons.previous.contains(in.pointer.at)) step = -1;
+        else if (buttons.next.contains(in.pointer.at)) step = 1;
+        if (step != 0) app.focus.set(kServer);
+    }
+    const int chosen = navigate(app, items, step != 0 ? ui::Dir::None : in.move, in, choosable ? ui::kEveryItem : ui::without(ui::kEveryItem, kServer));
+    if (chosen == kServer && step == 0) step = 1;
+    if (step != 0) app.relay = (app.relay + (step > 0 ? 1 : relays - 1)) % relays;
+    if (chosen == kGo) {
+        app.net->host(config_of(app.session.settings), app.game.appearance(game::Side::Home), choosable ? app.relay : 0);
+        pop(app);
+        push(app, Screen::Room);
+        return;
+    }
+
+    ui::draw(list, server_row, items[kServer], choosable ? app.focus.emphasis(kServer) : 0.0f);
+    ui::draw(list, ui::Button{"Create room", true}, items[kGo], app.focus.emphasis(kGo));
+    const std::array<ui::Hint, 3> hints{{kMoveHint, choosable ? ui::Hint{"← →", "Change"} : kSelectHint, kBackHint}};
     if (hint_bar(list, hints, in.pointer, window.x) == kBackHint.key) pop(app);
 }
 
@@ -85,39 +137,46 @@ void run_browse(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const std::span<const RoomEntry> rooms = app.net->rooms();
     const std::size_t shown = std::min(rooms.size(), kVisibleRooms);
     const Listing listing = app.net->listing();
-    const float rows = static_cast<float>(1 + shown) * (ui::kButtonHeight + kGap);
-    const Rect window = window_of(list, rows + 36.0f);
+    const float rows = static_cast<float>(std::max<std::size_t>(shown, 1)) * (ui::kTableRowHeight + kRowGap);
+    const Rect window = window_of(list, kRefreshHeight + kGap + rows);
     list.scrim(theme.veil.faded(0.8f));
     const Rect area = ui::draw(list, ui::Panel{"Find a room", "Pick one to join."}, window);
 
     std::array<Rect, kVisibleRooms + 1> items;
-    for (std::size_t i = 0; i < shown + 1; ++i) items[i] = {area.x, area.y + (ui::kButtonHeight + kGap) * static_cast<float>(i), area.w, ui::kButtonHeight};
+    items[0] = {area.right() - kRefreshWidth, area.y, kRefreshWidth, kRefreshHeight};
+    const float rows_top = area.y + kRefreshHeight + kGap;
+    for (std::size_t i = 0; i < shown; ++i) items[i + 1] = {area.x, rows_top + (ui::kTableRowHeight + kRowGap) * static_cast<float>(i), area.w, ui::kTableRowHeight};
 
     ui::ItemMask enabled = ui::kEveryItem;
     for (std::size_t i = 0; i < shown; ++i) {
         if (listing != Listing::Ready || rooms[i].block != Block::Open) enabled = ui::without(enabled, static_cast<int>(i) + 1);
     }
     const int chosen = navigate(app, std::span<const Rect>{items.data(), shown + 1}, in.move, in, enabled);
-    if (chosen == 0) {
-        app.net->refresh();
-    } else if (chosen > 0) {
+    bool refresh = chosen == 0;
+    if (chosen > 0) {
         app.net->join(static_cast<std::size_t>(chosen - 1), app.game.appearance(game::Side::Home));
-        pop(app);
-        push(app, Screen::Room);
-        return;
+        if (app.net->room().open) {
+            pop(app);
+            push(app, Screen::Room);
+            return;
+        }
+        refresh = true;
     }
+    if (refresh) app.net->refresh();
 
-    ui::draw(list, ui::Button{"Refresh", true}, items[0], app.focus.emphasis(0));
+    ui::draw(list, ui::Button{"Refresh"}, items[0], app.focus.emphasis(0));
     static constexpr std::array<std::string_view, 5> kReasons{"", "Password", "Another version", "Another game", "Full"};
-    std::array<std::string, kVisibleRooms> labels;
+    std::array<std::string, kVisibleRooms> names;
+    std::array<std::string, kVisibleRooms> counts;
     for (std::size_t i = 0; i < shown && listing == Listing::Ready; ++i) {
         const RoomEntry& room = rooms[i];
-        labels[i] = std::string{view_of(room.host)} + " · " + std::to_string(room.players) + "/" + std::to_string(room.limit);
-        if (room.block != Block::Open) labels[i] += " · " + std::string{i18n::tr(kReasons[static_cast<std::size_t>(room.block)])};
-        ui::draw(list, ui::Button{labels[i], false, room.block != Block::Open}, items[i + 1], app.focus.emphasis(static_cast<int>(i) + 1));
+        names[i] = std::string{view_of(room.host)};
+        if (room.block != Block::Open && room.block != Block::Full) names[i] += " · " + std::string{i18n::tr(kReasons[static_cast<std::size_t>(room.block)])};
+        counts[i] = std::to_string(room.players) + "/" + std::to_string(room.limit);
+        ui::draw(list, ui::Entry{names[i], view_of(room.server), counts[i], room.block != Block::Open}, items[i + 1], app.focus.emphasis(static_cast<int>(i) + 1));
     }
-    const std::string_view note = listing == Listing::Loading ? "Loading…" : listing == Listing::Failed ? "Could not read the list" : rooms.empty() ? "No rooms yet" : "";
-    if (!note.empty()) list.text({area.x, area.y + (ui::kButtonHeight + kGap) + 28.0f}, ui::TextStyle::Body, note, theme.muted);
+    const std::string_view note = listing == Listing::Loading && rooms.empty() ? "Loading…" : listing == Listing::Failed ? "Could not read the list" : listing == Listing::Ready && rooms.empty() ? "No rooms yet" : "";
+    if (!note.empty()) list.text({area.x, rows_top + 28.0f}, ui::TextStyle::Body, note, theme.muted);
     constexpr std::array<ui::Hint, 3> hints{{kMoveHint, kSelectHint, kBackHint}};
     if (hint_bar(list, hints, in.pointer, window.x) == kBackHint.key) pop(app);
 }
@@ -131,8 +190,10 @@ void run_room(App& app, const ui::NavInput& in, ui::DrawList& list) {
     Net& net = *app.net;
     const RoomView& room = net.room();
     if (in.back || !room.open) {
+        const bool failed = !room.open && net.failed();
         net.leave();
         pop(app);
+        if (failed) show_notice(app, kCouldNotJoin);
         return;
     }
     if (net.started()) {

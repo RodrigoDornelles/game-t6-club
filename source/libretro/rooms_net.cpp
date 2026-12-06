@@ -131,8 +131,8 @@ void RoomsNet::register_packets(Environment environment) {
     environment(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, const_cast<retro_netpacket_callback*>(&callbacks));
 }
 
-RoomsNet::RoomsNet(Environment environment, std::string core_name, std::string core_version)
-    : environment_{environment}, core_name_{std::move(core_name)}, core_version_{std::move(core_version)} {
+RoomsNet::RoomsNet(Environment environment, std::string core_name, std::string core_version, bool stock)
+    : environment_{environment}, core_name_{std::move(core_name)}, core_version_{std::move(core_version)}, stock_{stock} {
     const char* username = nullptr;
     if (environment_(RETRO_ENVIRONMENT_GET_USERNAME, &username) && username && *username) own_name_ = username;
     else own_name_ = "Player";
@@ -183,11 +183,12 @@ void RoomsNet::update(float dt) {
                 if (!same_text(found.core_name, core_name_) || !found.connectable) continue;
                 app::RoomEntry entry;
                 entry.host = name_of(found.username.empty() ? "?" : found.username);
+                entry.server = name_of(app::server_of(found));
                 entry.players = std::clamp(found.players, 1u, 2u);
                 entry.limit = 2;
                 entry.block = found.password ? app::Block::Password : found.core_version != core_version_ ? app::Block::Version : found.players >= 2 ? app::Block::Full : app::Block::Open;
                 entries_.push_back(entry);
-                addresses_.push_back({found.host, found.port, found.mitm_session});
+                addresses_.push_back(found.relayed() ? Address{found.relay_host, found.relay_port, found.mitm_session} : Address{found.host, found.port, {}});
             }
             listing_ = app::Listing::Ready;
         }
@@ -195,7 +196,10 @@ void RoomsNet::update(float dt) {
 
     if (room_.connecting) {
         connect_age_ += dt;
-        if (connect_age_ >= kConnectTimeout) leave();
+        if (connect_age_ >= kConnectTimeout) {
+            leave();
+            failed_ = true;
+        }
     }
     if (linked_ && poll_) poll_();
 
@@ -216,14 +220,23 @@ void RoomsNet::update(float dt) {
     }
 }
 
-void RoomsNet::host(const app::RoomConfig& config, const game::Appearance& look) {
+unsigned RoomsNet::relays() const {
+#ifdef __EMSCRIPTEN__
+    return 0;
+#else
+    return static_cast<unsigned>(app::kRelayNames.size());
+#endif
+}
+
+void RoomsNet::host(const app::RoomConfig& config, const game::Appearance& look, unsigned relay) {
     close();
     own_look_ = look;
     dopo_netplay_room request{};
     request.game_name = core_name_.c_str();
     request.port = 0;
     request.listed = true;
-    request.relay = nullptr;
+    constexpr std::array<const char*, 5> kHandles{nullptr, "saopaulo", "nyc", "madrid", "singapore"};
+    request.relay = relay < relays() ? kHandles[relay] : nullptr;
     request.max_players = 2;
     if (!environment_(DOPO_ENVIRONMENT_NETPLAY_POST_LOBBY, &request)) return;
     room_ = {};
@@ -235,6 +248,7 @@ void RoomsNet::host(const app::RoomConfig& config, const game::Appearance& look)
 
 void RoomsNet::join(std::size_t room, const game::Appearance& look) {
     if (room >= addresses_.size() || entries_[room].block != app::Block::Open) return;
+    failed_ = false;
     close();
     own_look_ = look;
     const Address& address = addresses_[room];
@@ -263,6 +277,22 @@ void RoomsNet::close() {
 }
 
 void RoomsNet::leave() { close(); }
+
+void RoomsNet::adopt(const app::RoomConfig& config, const game::Appearance& look) {
+    if (!room_.open) return;
+    own_look_ = look;
+    room_.seats[room_.host ? 0 : 1].look = look;
+    if (room_.host) {
+        room_.config = config;
+    } else if (greet_) {
+        greet_ = false;
+        Writer hello{kHello};
+        hello.u8(kProtocol);
+        hello.text(room_.seats[1].name);
+        hello.look(own_look_);
+        transmit(hello.data(), hello.size());
+    }
+}
 
 void RoomsNet::configure(const app::RoomConfig& config) {
     if (!room_.open || !room_.host) return;
@@ -352,6 +382,15 @@ void RoomsNet::on_start(std::uint16_t client, void (*send_fn)(int, const void*, 
     send_ = send_fn;
     poll_ = poll_fn;
     linked_ = true;
+    if (stock_ && !room_.open) {
+        room_ = {};
+        room_.open = true;
+        room_.host = client == 0;
+        room_.seats[room_.host ? 0 : 1] = {name_of(own_name_), true, room_.host, own_look_};
+        greet_ = !room_.host;
+        if (room_.host) guest_id_ = 0;
+        return;
+    }
     if (room_.connecting && client != 0) {
         room_.connecting = false;
         Writer hello{kHello};
@@ -366,9 +405,13 @@ void RoomsNet::on_stop() {
     linked_ = false;
     send_ = nullptr;
     poll_ = nullptr;
+    const bool was_playing = playing_;
     if (playing_) lost_ = true;
     playing_ = false;
-    if (!room_.host) room_ = {};
+    if (!room_.host) {
+        failed_ = failed_ || (room_.open && !was_playing);
+        room_ = {};
+    }
     else if (room_.open) room_.seats[1] = {};
 }
 

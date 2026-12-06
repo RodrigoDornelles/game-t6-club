@@ -601,7 +601,7 @@ void start_interface(const std::string& directory) {
     const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
     const app::Link link = read_link();
     state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, read_player2(), first_run, link}, state.settings);
-    if (link == app::Link::Rooms && debug.empty()) state.flow->net = std::make_unique<libretro::RoomsNet>(environment, kCoreName, kCoreVersion);
+    if (link != app::Link::None && debug.empty()) state.flow->net = std::make_unique<libretro::RoomsNet>(environment, kCoreName, kCoreVersion, link == app::Link::Stock);
 }
 
 }
