@@ -37,16 +37,15 @@ constexpr float kNoticeLife = 2.8f;
 struct ModeCard {
     ui::Card card;
     game::Lineup lineup;
-    bool needs_player2;
 };
 
-// Multiplayer is shown last, greyed while the frontend offers no way to a match over the network. 1P vs 2P may be switched off by the
-// content file, so it does not come first.
+// 1P vs 2P and Multiplayer stay in place and are greyed when the core options switch them off (Multiplayer also while the frontend
+// offers no way to a match over the network).
 constexpr std::array<ModeCard, 4> kModeCards{{
-    {{"1P vs CPU", "You against the club", "01"}, game::Lineup::one_vs_cpu(), false},
-    {{"CPU vs CPU", "Every NPC has a personality", "02"}, game::Lineup::cpu_vs_cpu(), false},
-    {{"1P vs 2P", "Two players, one screen", "03"}, game::Lineup::one_vs_two(), true},
-    {{"Multiplayer", "Play over the network", "04"}, game::Lineup::cpu_vs_cpu(), false},
+    {{"1P vs CPU", "You against the club", "01"}, game::Lineup::one_vs_cpu()},
+    {{"CPU vs CPU", "Every NPC has a personality", "02"}, game::Lineup::cpu_vs_cpu()},
+    {{"1P vs 2P", "Two players, one screen", "03"}, game::Lineup::one_vs_two()},
+    {{"Multiplayer", "Play over the network", "04"}, game::Lineup::cpu_vs_cpu()},
 }};
 
 constexpr float kTitleGridWidth = 520.0f;
@@ -125,25 +124,23 @@ void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
     list.scrim(theme.veil.faded(0.7f));
     const float block = title_block(list, column, "Start", "Choose who plays.");
 
-    std::array<const ModeCard*, kModeCards.size()> offered{};
-    std::size_t count = 0;
-    for (const ModeCard& mode : kModeCards) {
-        if (!mode.needs_player2 || app.options.player2) offered[count++] = &mode;
-    }
-    const int soon = static_cast<int>(count) - 1;
+    constexpr int kTwoPlayers = 2;
+    constexpr int kMultiplayer = 3;
     const bool online = app.net->link() != Link::None;
-    const ui::ItemMask enabled = online ? ui::kEveryItem : ui::without(ui::kEveryItem, soon);
+    ui::ItemMask enabled = ui::kEveryItem;
+    if (!app.options.player2) enabled = ui::without(enabled, kTwoPlayers);
+    if (!app.options.multiplayer || !online) enabled = ui::without(enabled, kMultiplayer);
 
     const std::array<Rect, kTitleItems> items = card_grid(list, column, block, wide);
 
-    const int chosen = navigate(app, std::span<const Rect>{items.data(), count}, in.move, in, enabled);
-    if (!online && in.pointer.tapped() && ui::hit(std::span<const Rect>{items.data(), count}, in.pointer.at) == soon) show_notice(app, kNotYet);
-    if (online && chosen == soon) {
+    const int chosen = navigate(app, std::span<const Rect>{items.data(), kModeCards.size()}, in.move, in, enabled);
+    if (app.options.multiplayer && !online && in.pointer.tapped() && ui::hit(std::span<const Rect>{items.data(), kModeCards.size()}, in.pointer.at) == kMultiplayer) show_notice(app, kNotYet);
+    if (chosen == kMultiplayer) {
         push(app, Screen::Multiplayer);
         return;
     }
-    if (chosen >= 0 && chosen < soon) {
-        const ModeCard& mode = *offered[static_cast<std::size_t>(chosen)];
+    if (chosen >= 0 && chosen < kMultiplayer) {
+        const ModeCard& mode = kModeCards[static_cast<std::size_t>(chosen)];
         app.setup_lineup = mode.lineup;
         app.setup_title = mode.card.title;
         push(app, Screen::Setup);
@@ -154,12 +151,10 @@ void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
         return;
     }
 
-    for (std::size_t i = 0; i < count; ++i) {
-        ui::Card card = offered[i]->card;
-        const std::array<std::string_view, 4> tags{"01", "02", "03", "04"};
-        card.tag = tags[i];
-        if (!online && static_cast<int>(i) == soon) card.subtitle = "Coming soon";
-        card.disabled = !online && static_cast<int>(i) == soon;
+    for (std::size_t i = 0; i < kModeCards.size(); ++i) {
+        ui::Card card = kModeCards[i].card;
+        card.disabled = !ui::enabled(enabled, static_cast<int>(i));
+        if (static_cast<int>(i) == kMultiplayer && !online) card.subtitle = "Coming soon";
         ui::draw(list, card, items[i], app.focus.emphasis(static_cast<int>(i)));
     }
     if (hint_bar(list, kMenuHints, in.pointer, column.x) == kBackHint.key) pop(app);

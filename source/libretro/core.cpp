@@ -121,11 +121,15 @@ std::string read_debug() {
 // A frontend with rooms (dopo) answers the lobby call and the game makes the matches itself; RetroArch does not, and its Netplay menu does.
 app::Link read_link() { return libretro::RoomsNet::offered(environment) ? app::Link::Rooms : app::Link::Stock; }
 
-bool read_player2() {
-    retro_variable variable{"t6club-player2", nullptr};
+bool read_switch(const char* key) {
+    retro_variable variable{key, nullptr};
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) return std::string_view{variable.value} != "disabled";
     return true;
 }
+
+bool read_player2() { return read_switch("t6club-player2"); }
+
+bool read_multiplayer() { return read_switch("t6club-multiplayer"); }
 
 std::string option_line(const char* label, std::vector<std::string> values, const std::string& preferred) {
     if (!preferred.empty()) {
@@ -145,6 +149,7 @@ void declare_options(const assets::Manifest* manifest) {
     std::string resolution;
     std::string orientation;
     std::string player2;
+    std::string multiplayer;
     std::string debug;
     if (manifest) {
         if (manifest->resolution) resolution = std::to_string(manifest->resolution->width) + "x" + std::to_string(manifest->resolution->height);
@@ -154,6 +159,7 @@ void declare_options(const assets::Manifest* manifest) {
             }
         }
         if (manifest->player2) player2 = *manifest->player2 ? "enabled" : "disabled";
+        if (manifest->multiplayer) multiplayer = *manifest->multiplayer ? "enabled" : "disabled";
         debug = manifest->debug;
     }
     std::vector<std::string> screens{"off"};
@@ -161,16 +167,18 @@ void declare_options(const assets::Manifest* manifest) {
     std::vector<std::string> orientations;
     for (const std::string_view name : kOrientationNames) orientations.emplace_back(name);
 
-    static std::array<std::string, 4> lines;
+    static std::array<std::string, 5> lines;
     lines[0] = option_line("Internal resolution", {"1280x720", "1920x1080", "960x540", "640x360", "720x1280", "1080x1920", "800x800"}, resolution);
     lines[1] = option_line("Orientation", orientations, orientation);
     lines[2] = option_line("Local 1P vs 2P", {"enabled", "disabled"}, player2);
     lines[3] = option_line("Debug screen", screens, debug);
-    static std::array<retro_variable, 5> variables;
+    lines[4] = option_line("Multiplayer", {"enabled", "disabled"}, multiplayer);
+    static std::array<retro_variable, 6> variables;
     variables = {{{"t6club-resolution", lines[0].c_str()},
                   {"t6club-orientation", lines[1].c_str()},
                   {"t6club-player2", lines[2].c_str()},
                   {"t6club-debug", lines[3].c_str()},
+                  {"t6club-multiplayer", lines[4].c_str()},
                   {nullptr, nullptr}}};
     environment(RETRO_ENVIRONMENT_SET_VARIABLES, variables.data());
 }
@@ -600,7 +608,7 @@ void start_interface(const std::string& directory) {
     }
     const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
     const app::Link link = read_link();
-    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, read_player2(), first_run, link}, state.settings);
+    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, read_player2(), read_multiplayer(), first_run, link}, state.settings);
     if (link != app::Link::None && debug.empty()) state.flow->net = std::make_unique<libretro::RoomsNet>(environment, kCoreName, kCoreVersion, link == app::Link::Stock);
 }
 
@@ -714,7 +722,10 @@ RETRO_API void retro_run() {
 
     bool options_changed = false;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
-        if (runtime->flow) runtime->flow->options.player2 = read_player2();
+        if (runtime->flow) {
+            runtime->flow->options.player2 = read_player2();
+            runtime->flow->options.multiplayer = read_multiplayer();
+        }
         const Resolution wanted = read_resolution();
         const assets::Orientation orientation = read_orientation();
         if (wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height || orientation != runtime->orientation) {

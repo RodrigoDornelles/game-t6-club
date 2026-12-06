@@ -40,8 +40,9 @@ struct Options {
     std::string directory;
     // The screen to open on (see debug_screens in app.cpp); empty opens the title.
     std::string debug;
-    // Whether "1P vs 2P" is offered in Local Match.
+    // Whether "1P vs 2P" and "Multiplayer" can be chosen in Local Match; off, their cards stay there greyed.
     bool player2 = true;
+    bool multiplayer = true;
     // No settings were saved yet: the game opens by asking the language.
     bool first_run = false;
     // What the frontend offers for a match over the network.

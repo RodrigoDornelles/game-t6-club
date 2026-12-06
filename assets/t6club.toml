@@ -1,6 +1,7 @@
 [core.options]
 # Defaults of the frontend's core options of the same name; what the player picks there wins.
 t6club-player2=true
+t6club-multiplayer=true
 t6club-resolution="1280x720"
 t6club-orientation="auto"
 # t6club-debug="title"

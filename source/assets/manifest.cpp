@@ -48,7 +48,7 @@ struct Setting {
     bool (*apply)(Manifest&, std::string_view value);
 };
 
-constexpr std::array<Setting, 4> kSettings{{
+constexpr std::array<Setting, 5> kSettings{{
     {"debug", "a screen name", [](Manifest& manifest, std::string_view value) {
          manifest.debug = std::string{value};
          return true;
@@ -56,6 +56,11 @@ constexpr std::array<Setting, 4> kSettings{{
     {"player2", "true or false", [](Manifest& manifest, std::string_view value) {
          if (value != "true" && value != "false" && value != "enabled" && value != "disabled") return false;
          manifest.player2 = value == "true" || value == "enabled";
+         return true;
+     }},
+    {"multiplayer", "true or false", [](Manifest& manifest, std::string_view value) {
+         if (value != "true" && value != "false" && value != "enabled" && value != "disabled") return false;
+         manifest.multiplayer = value == "true" || value == "enabled";
          return true;
      }},
     {"resolution", "WxH with each side 320 to 1920, like 1280x720", [](Manifest& manifest, std::string_view value) {

@@ -42,8 +42,9 @@ struct Manifest {
     // Opens straight on a screen while developing; empty plays the normal flow. What it accepts belongs to whoever draws the screens.
     std::string debug;
     // Defaults for the frontend's core options of the same name: a value chosen in the frontend wins.
-    // A second human may sit down for 1P vs 2P; "disabled" hides that option from the menu.
+    // A second human may sit down for 1P vs 2P, and a match over the network may be made; "disabled" greys their cards.
     std::optional<bool> player2;
+    std::optional<bool> multiplayer;
     std::optional<Resolution> resolution;
     std::optional<Orientation> orientation;
     SoundLimits sound;
