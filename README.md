@@ -38,6 +38,7 @@ The paths live in `include/assets/layout.hpp`. All code is in the namespace `T6`
 [core.options]
 t6club-player2=true            # false hides 1P vs 2P
 t6club-resolution="1280x720"
+t6club-orientation="auto"      # auto | portrait | landscape | flip | portrait-flip | landscape-flip
 # t6club-debug="title"         # opens straight on a screen
 
 [[person]]                     # the first plays at home, the second away
@@ -83,6 +84,8 @@ Tuning scene (a CPU vs CPU match from Local Match only, since these use the pad 
 
 In that tuning scene the keyboard keys `1` / `2` also frame the home / away player, with `Q` / `W` (silhouette), `A` / `S` (bust), `Z` / `X` (glutes) and `,` / `.` (arms) moving a trait by 0.05 a step; the menu's Customize screen is the same thing with a panel. (`E` is avoided: RetroArch uses it for slow motion.)
 Core option `t6club_resolution`: 1280x720 (default), 1920x1080, 960x540, 640x360, 720x1280, 1080x1920, 800x800 (the content file's `t6club-resolution` overrides it; the advertised maximum is 1920x1920 so a portrait picture fits).
+
+Core option `t6club_orientation` (the content file's `t6club-orientation` overrides it): `auto` (default) lays the menus and the camera out for the shape of the frame, always upright. `portrait` or `landscape` force that layout and, when the frame has the other shape (portrait on 1280x720, landscape on 720x1280), turn the whole picture a quarter turn counter-clockwise into it, so the top of the layout is on the left of the frame: turn the TV clockwise and it stands upright. `flip` is `auto` upside down, and `portrait-flip` and `landscape-flip` add a half turn to their own: in a frame of the same shape the picture is upside down, in one of the other shape it is turned clockwise instead (the top lands on the right). The renderer does it in the projections (scene and 2D pass, scissors included) and the core turns the pointer back, so there is no extra pass; the game and the menus only see the layout's size.
 
 ## Mouse and touch
 

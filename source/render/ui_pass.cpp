@@ -48,7 +48,8 @@ base::Result<void> Renderer::link_ui_program(UiProgram& program, const assets::S
         program = {};
         return base::fail(std::string{"ui program link failed: "} + log);
     }
-    program.target = gl_.GetUniformLocation(program.id, "uTarget");
+    program.row_x = gl_.GetUniformLocation(program.id, "uRowX");
+    program.row_y = gl_.GetUniformLocation(program.id, "uRowY");
     program.texture = gl_.GetUniformLocation(program.id, "uTexture");
     program.alpha_only = gl_.GetUniformLocation(program.id, "uAlphaOnly");
     return {};
@@ -125,6 +126,15 @@ void Renderer::draw(const ui::DrawList& list, RenderTarget target) {
     gl_.BindBuffer(gl::kElementArrayBuffer, ui_quads_);
     for (gl::GLuint attribute : kUiAttributes) gl_.EnableVertexAttribArray(attribute);
 
+    const float frame_w = static_cast<float>(target.width);
+    const float frame_h = static_cast<float>(target.height);
+    // Clip x and y from a DrawList pixel, for each way the picture can lie in the frame.
+    const std::array<std::array<float, 3>, 4> rows_x{{{2.0f / frame_w, 0.0f, -1.0f}, {0.0f, 2.0f / frame_w, -1.0f}, {-2.0f / frame_w, 0.0f, 1.0f}, {0.0f, -2.0f / frame_w, 1.0f}}};
+    const std::array<std::array<float, 3>, 4> rows_y{{{0.0f, -2.0f / frame_h, 1.0f}, {2.0f / frame_h, 0.0f, -1.0f}, {0.0f, 2.0f / frame_h, -1.0f}, {-2.0f / frame_h, 0.0f, 1.0f}}};
+    const std::size_t way = static_cast<std::size_t>(target.turn & 3);
+    const std::array<float, 3>& row_x = rows_x[way];
+    const std::array<float, 3>& row_y = rows_y[way];
+
     const UiProgram* active = nullptr;
     gl::GLuint bound = 0;
     bool first_bind = true;
@@ -136,7 +146,8 @@ void Renderer::draw(const ui::DrawList& list, RenderTarget target) {
         if (switched) {
             active = &program;
             gl_.UseProgram(program.id);
-            gl_.Uniform4f(program.target, 2.0f / static_cast<float>(target.width), 2.0f / static_cast<float>(target.height), 0.0f, 0.0f);
+            gl_.Uniform3f(program.row_x, row_x[0], row_x[1], row_x[2]);
+            gl_.Uniform3f(program.row_y, row_y[0], row_y[1], row_y[2]);
             gl_.Uniform1i(program.texture, 0);
         }
         if (switched || first_bind || texture != bound) {
@@ -150,7 +161,15 @@ void Renderer::draw(const ui::DrawList& list, RenderTarget target) {
             scissor = command.clip.active();
             scissor ? gl_.Enable(gl::kScissorTest) : gl_.Disable(gl::kScissorTest);
         }
-        if (scissor) gl_.Scissor(command.clip.x, target.height - command.clip.y - command.clip.h, command.clip.w, command.clip.h);
+        if (scissor) {
+            const ui::Clip& c = command.clip;
+            switch (way) {
+                case 1: gl_.Scissor(c.y, c.x, c.h, c.w); break;
+                case 2: gl_.Scissor(target.width - c.x - c.w, c.y, c.w, c.h); break;
+                case 3: gl_.Scissor(target.width - c.y - c.h, target.height - c.x - c.w, c.h, c.w); break;
+                default: gl_.Scissor(c.x, target.height - c.y - c.h, c.w, c.h); break;
+            }
+        }
 
         const std::size_t base = static_cast<std::size_t>(command.first_quad) * 4 * sizeof(ui::Vertex);
         constexpr auto stride = static_cast<gl::GLsizei>(sizeof(ui::Vertex));

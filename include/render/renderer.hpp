@@ -18,6 +18,9 @@ struct RenderTarget {
     unsigned int framebuffer;
     int width;
     int height;
+    // Quarter turns, counter-clockwise, the picture is turned by into this frame (0 to 3); with an odd number it was laid out for a frame
+    // of height x width.
+    int turn = 0;
 };
 
 class Renderer {
@@ -74,7 +77,8 @@ private:
 
     struct UiProgram {
         gl::GLuint id = 0;
-        gl::GLint target = -1;
+        gl::GLint row_x = -1;
+        gl::GLint row_y = -1;
         gl::GLint texture = -1;
         gl::GLint alpha_only = -1;
     };

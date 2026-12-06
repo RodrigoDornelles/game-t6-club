@@ -46,6 +46,8 @@ struct Runtime {
     Resolution resolution;
     // The content file named the resolution, so the frontend's option no longer applies.
     bool resolution_fixed = false;
+    assets::Orientation orientation = assets::Orientation::Auto;
+    bool orientation_fixed = false;
     std::unique_ptr<Renderer> renderer;
     std::array<game::Proportions, 2> shown;
     std::array<bool, 2> polished{true, true};
@@ -93,7 +95,35 @@ Resolution read_resolution() {
     return kDefaultResolution;
 }
 
+assets::Orientation read_orientation() {
+    retro_variable variable{"t6club_orientation", nullptr};
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) return assets::parse_orientation(variable.value).value_or(assets::Orientation::Auto);
+    return assets::Orientation::Auto;
+}
+
 float aspect_of(Resolution resolution) { return static_cast<float>(resolution.width) / static_cast<float>(resolution.height); }
+
+// Quarter turns, counter-clockwise, the picture is turned by: a quarter when the layout asked for is the other shape than the frame, and
+// another two for the Flipped orientations.
+int turn_by(assets::Orientation orientation, Resolution frame) {
+    using assets::Orientation;
+    const bool wide = frame.width > frame.height;
+    const bool tall = frame.height > frame.width;
+    switch (orientation) {
+        case Orientation::Portrait: return wide ? 1 : 0;
+        case Orientation::Landscape: return tall ? 1 : 0;
+        case Orientation::Flip: return 2;
+        case Orientation::PortraitFlipped: return wide ? 3 : 2;
+        case Orientation::LandscapeFlipped: return tall ? 3 : 2;
+        case Orientation::Auto: break;
+    }
+    return 0;
+}
+
+// The size the layout is made for: the frame's, or its sides swapped when the picture is turned.
+Resolution layout_of(Resolution frame, int turn) { return (turn & 1) != 0 ? Resolution{frame.height, frame.width} : frame; }
+
+int turn_now() { return runtime ? turn_by(runtime->orientation, runtime->resolution) : 0; }
 
 retro_game_geometry geometry_of(Resolution resolution) {
     retro_game_geometry geometry{};
@@ -231,6 +261,13 @@ base::Pointer read_pointer_place() {
     if (pointer_seen) {
         out.x = unit_of(x);
         out.y = unit_of(y);
+        const base::Pointer frame = out;
+        switch (turn_now()) {
+            case 1: out.x = 1.0f - frame.y; out.y = frame.x; break;
+            case 2: out.x = 1.0f - frame.x; out.y = 1.0f - frame.y; break;
+            case 3: out.x = frame.y; out.y = 1.0f - frame.x; break;
+            default: break;
+        }
         out.present = pointer(RETRO_DEVICE_ID_POINTER_IS_OFFSCREEN) == 0;
         out.down = out.present && pressed;
         return out;
@@ -246,8 +283,14 @@ base::Pointer read_pointer_place() {
     }
     if (!mouse_seen) return out;
     const Resolution size = runtime ? runtime->resolution : kDefaultResolution;
-    mouse_position.x = base::clamp(mouse_position.x + static_cast<float>(dx) / static_cast<float>(size.width), 0.0f, 1.0f);
-    mouse_position.y = base::clamp(mouse_position.y + static_cast<float>(dy) / static_cast<float>(size.height), 0.0f, 1.0f);
+    const float moved_x = static_cast<float>(dx) / static_cast<float>(size.width);
+    const float moved_y = static_cast<float>(dy) / static_cast<float>(size.height);
+    constexpr std::array<std::array<float, 4>, 4> kSteps{{{1, 0, 0, 1}, {0, -1, 1, 0}, {-1, 0, 0, -1}, {0, 1, -1, 0}}};
+    const std::array<float, 4>& way = kSteps[static_cast<std::size_t>(turn_now() & 3)];
+    const float step_x = way[0] * moved_x + way[1] * moved_y;
+    const float step_y = way[2] * moved_x + way[3] * moved_y;
+    mouse_position.x = base::clamp(mouse_position.x + step_x, 0.0f, 1.0f);
+    mouse_position.y = base::clamp(mouse_position.y + step_y, 0.0f, 1.0f);
     mouse_position.present = true;
     mouse_position.down = left;
     mouse_position.relative = true;
@@ -436,6 +479,7 @@ RETRO_API void retro_set_environment(retro_environment_t callback) {
 
     static const retro_variable variables[] = {
         {"t6club_resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
+        {"t6club_orientation", "Orientation; auto|portrait|landscape"},
         {nullptr, nullptr},
     };
     callback(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(variables));
@@ -518,10 +562,12 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     runtime = std::make_unique<Runtime>(game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), resolution,
                                         std::array<game::Proportions, 2>{parsed->roster.home.shape, parsed->roster.away.shape});
     runtime->resolution_fixed = parsed->resolution.has_value();
+    runtime->orientation_fixed = parsed->orientation.has_value();
+    runtime->orientation = parsed->orientation ? *parsed->orientation : read_orientation();
     runtime->settings = initial;
     runtime->session.set_bounce(initial.bounce == settings::Bounce::On);
     runtime->settings_path = settings_path;
-    runtime->session.set_aspect(aspect_of(resolution));
+    runtime->session.set_aspect(aspect_of(layout_of(resolution, turn_now())));
     mouse_seen = false;
     pointer_seen = false;
     start_interface(directory, *parsed);
@@ -535,21 +581,28 @@ RETRO_API void retro_run() {
     if (!runtime) return;
 
     bool options_changed = false;
-    if (!runtime->resolution_fixed && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
-        const Resolution wanted = read_resolution();
-        if (wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height) {
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
+        const Resolution wanted = runtime->resolution_fixed ? runtime->resolution : read_resolution();
+        const assets::Orientation orientation = runtime->orientation_fixed ? runtime->orientation : read_orientation();
+        if (wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height || orientation != runtime->orientation) {
+            const bool resized = wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height;
             runtime->resolution = wanted;
-            runtime->session.set_aspect(aspect_of(wanted));
-            retro_game_geometry geometry = geometry_of(wanted);
-            environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+            runtime->orientation = orientation;
+            runtime->session.set_aspect(aspect_of(layout_of(wanted, turn_now())));
+            if (resized) {
+                retro_game_geometry geometry = geometry_of(wanted);
+                environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+            }
         }
     }
 
     input_poll();
     const auto [width, height] = runtime->resolution;
+    const int turn = turn_now();
+    const auto [layout_width, layout_height] = layout_of(runtime->resolution, turn);
     constexpr float kStep = static_cast<float>(1.0 / kFramesPerSecond);
     if (runtime->flow) {
-        runtime->list.begin(runtime->typography, static_cast<int>(width), static_cast<int>(height));
+        runtime->list.begin(runtime->typography, static_cast<int>(layout_width), static_cast<int>(layout_height));
         app::frame(*runtime->flow, read_controls(), kStep, runtime->list);
         if (runtime->flow->settings_changed()) apply_settings();
     } else {
@@ -565,7 +618,7 @@ RETRO_API void retro_run() {
         video_refresh(nullptr, width, height, 0);
         return;
     }
-    const render::RenderTarget target{static_cast<unsigned>(hardware.get_current_framebuffer()), static_cast<int>(width), static_cast<int>(height)};
+    const render::RenderTarget target{static_cast<unsigned>(hardware.get_current_framebuffer()), static_cast<int>(width), static_cast<int>(height), turn};
     runtime->renderer->draw(runtime->session.scene(), target);
     if (runtime->flow) runtime->renderer->draw(runtime->list, target);
     video_refresh(RETRO_HW_FRAME_BUFFER_VALID, width, height, 0);

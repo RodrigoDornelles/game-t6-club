@@ -46,7 +46,7 @@ struct Setting {
     bool (*apply)(Manifest&, std::string_view value);
 };
 
-constexpr std::array<Setting, 3> kSettings{{
+constexpr std::array<Setting, 4> kSettings{{
     {"debug", "a screen name", [](Manifest& manifest, std::string_view value) {
          manifest.debug = std::string{value};
          return true;
@@ -60,6 +60,11 @@ constexpr std::array<Setting, 3> kSettings{{
          const auto size = parse_resolution(value);
          if (size) manifest.resolution = size;
          return size.has_value();
+     }},
+    {"orientation", "auto, portrait, landscape, flip, portrait-flip or landscape-flip", [](Manifest& manifest, std::string_view value) {
+         const auto found = parse_orientation(value);
+         if (found) manifest.orientation = found;
+         return found.has_value();
      }},
 }};
 
@@ -153,6 +158,16 @@ base::Result<void> apply_limit(Manifest& manifest, std::map<std::string, std::ar
     return {};
 }
 
+}
+
+std::optional<Orientation> parse_orientation(std::string_view text) {
+    if (text == "auto") return Orientation::Auto;
+    if (text == "portrait") return Orientation::Portrait;
+    if (text == "landscape") return Orientation::Landscape;
+    if (text == "flip") return Orientation::Flip;
+    if (text == "portrait-flip") return Orientation::PortraitFlipped;
+    if (text == "landscape-flip") return Orientation::LandscapeFlipped;
+    return std::nullopt;
 }
 
 base::Result<Manifest> parse_manifest(std::string_view text) {

@@ -1,6 +1,7 @@
 [core.options]
 t6club-player2=true
 t6club-resolution="1280x720"
+t6club-orientation="auto"
 # t6club-debug="title"
 
 [[person]]

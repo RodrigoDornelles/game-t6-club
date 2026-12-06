@@ -23,6 +23,12 @@ struct Resolution {
     unsigned height = 0;
 };
 
+// How the picture is laid out: Auto follows the shape of the frame; Portrait and Landscape force that layout and, when the frame has the
+// other shape, turn the whole picture a quarter turn counter-clockwise into it (the top of the layout lands on the left of the frame);
+// the Flipped ones add a half turn to that (a frame of the same shape is upside down, one of the other shape is turned clockwise instead,
+// the top landing on the right), for a device held the other way. Flip is Auto flipped.
+enum class Orientation : unsigned char { Auto, Portrait, Landscape, Flip, PortraitFlipped, LandscapeFlipped };
+
 struct Manifest {
     game::Roster roster;
     // The names of the two people, as written in the content file; nothing shows them yet.
@@ -33,9 +39,14 @@ struct Manifest {
     bool player2 = true;
     // When set it wins over the frontend's resolution option.
     std::optional<Resolution> resolution;
+    // When set it wins over the frontend's orientation option.
+    std::optional<Orientation> orientation;
     // One line per key that starts with kKeyPrefix and is not known (a typo), for the caller to log.
     std::vector<std::string> warnings;
 };
+
+// "auto", "portrait", "landscape", "flip", "portrait-flip" or "landscape-flip".
+std::optional<Orientation> parse_orientation(std::string_view text);
 
 base::Result<Manifest> parse_manifest(std::string_view text);
 

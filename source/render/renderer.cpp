@@ -439,9 +439,18 @@ void Renderer::draw(const game::Scene& scene, RenderTarget target) {
     if (gl_.ClearDepthf) gl_.ClearDepthf(1.0f);
     gl_.Clear(gl::kColorBufferBit | gl::kDepthBufferBit);
 
-    const float aspect = static_cast<float>(target.width) / static_cast<float>(target.height);
+    const float aspect = (target.turn & 1) != 0 ? static_cast<float>(target.height) / static_cast<float>(target.width)
+                                       : static_cast<float>(target.width) / static_cast<float>(target.height);
     const base::Mat4 projection = base::Mat4::perspective(scene.camera.fov_y, aspect, scene.camera.near_plane, scene.camera.far_plane);
-    const base::Mat4 view_projection = projection * scene.camera.view;
+    constexpr std::array<float, 4> kCosine{1.0f, 0.0f, -1.0f, 0.0f};
+    constexpr std::array<float, 4> kSine{0.0f, 1.0f, 0.0f, -1.0f};
+    const auto way = static_cast<std::size_t>(target.turn & 3);
+    base::Mat4 quarter_turn = base::Mat4::identity();
+    quarter_turn.m[0] = kCosine[way];
+    quarter_turn.m[1] = kSine[way];
+    quarter_turn.m[4] = -kSine[way];
+    quarter_turn.m[5] = kCosine[way];
+    const base::Mat4 view_projection = (target.turn != 0 ? quarter_turn * projection : projection) * scene.camera.view;
 
     if (projected) {
         gl_.ActiveTexture(gl::kTexture1);
