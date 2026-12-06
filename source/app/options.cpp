@@ -66,7 +66,7 @@ constexpr float kRowGap = 8.0f;
 constexpr float kVolumeStep = 5.0f;
 constexpr float kNoteHeight = 26.0f;
 constexpr float kTabGlide = 0.12f;
-constexpr std::string_view kSoundSoon = "Sound is not in yet. Your levels are kept for when it is.";
+constexpr std::string_view kSoundSoon = "Music is not in yet. Your level is kept for when it is.";
 constexpr std::array<ui::Hint, 3> kHints{{kMoveHint, {"←→", "Change"}, kBackHint}};
 
 constexpr std::size_t kMaxLanguages = 8;

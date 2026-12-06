@@ -755,6 +755,7 @@ void Rally::predict() {
 
 void Rally::update(float dt) {
     clock_ += dt;
+    bounce_count_ = 0;
     for (std::size_t i = 0; i < 2; ++i) {
         since_jump_[i] += dt;
         hop_tendency_[i] = std::max(0.0f, hop_tendency_[i] - 0.08f * dt);
@@ -776,11 +777,18 @@ void Rally::update(float dt) {
         return;
     }
 
+    const auto note = [this](Touch touch, float speed) {
+        if (bounce_count_ < bounces_.size()) bounces_[bounce_count_++] = {touch, ball_.position.x, ball_.position.z, speed};
+    };
     for (float left = dt; left > 0.0f; left -= kStep) {
+        const float falling = ball_.velocity.y;
+        const float speed = ball_.velocity.length();
         if (step_ball(ball_, std::min(kStep, left)) && !net_touched_) {
             net_touched_ = true;
             since_net_ = 0.0f;
+            note(Touch::Net, speed);
         }
+        if (falling < -0.4f && ball_.velocity.y >= 0.0f) note(ball_.position.y > court_.surface_height ? Touch::Table : Touch::Floor, speed);
     }
 
     if (phase_ == Phase::Live) {

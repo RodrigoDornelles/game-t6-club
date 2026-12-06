@@ -19,7 +19,7 @@ enum class MatchStyle : std::uint8_t { Realtime, Turn, Hardcore };
 enum class StrokeNames : std::uint8_t { Off, On };
 enum class BestOf : std::uint8_t { Three, Five, Infinite };
 enum class Music : std::uint8_t { Classic, Rock };
-// The four volume sliders of the Audio tab (the sound itself is not in the game yet).
+// The four volume sliders of the Audio tab (the music itself is not in the game yet).
 enum class Channel : std::uint8_t { Master, Music, Effects, Shoes };
 inline constexpr std::size_t kChannelCount = 4;
 inline constexpr int kMaxVolume = 100;

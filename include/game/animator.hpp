@@ -27,6 +27,10 @@ public:
     void update(const Skeleton& skeleton, const Rig& rig, const Rally& rally, const Proportions& shape, float dt);
 
     base::Mat4 placement() const;
+    // Where the feet are centred on the floor, in the world.
+    base::Vec3 body() const;
+    // How fast a shoe is rubbing the floor, m/s.
+    float friction() const { return footwork_.friction(); }
     const Pose& pose() const { return pose_; }
     const SkirtShape& skirt() const { return skirt_.shape(); }
     bool wearing_skirt() const { return skirt_on_; }
@@ -47,7 +51,6 @@ private:
         float deep = 0.0f;
     };
 
-    base::Vec3 body() const;
     base::Vec3 to_local(base::Vec3 world) const;
     float side_x() const { return side_ == Side::Home ? 1.0f : -1.0f; }
     float forward_z() const { return side_ == Side::Home ? 1.0f : -1.0f; }

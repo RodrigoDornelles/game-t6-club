@@ -78,7 +78,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-msgid "Sound is not in yet. Your levels are kept for when it is."
+msgid "Music is not in yet. Your level is kept for when it is."
 msgstr ""
 
 msgid "Change"

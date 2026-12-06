@@ -82,6 +82,10 @@ public:
     CameraStyle camera() const { return camera_.style(); }
     Tuning tuning() const { return tuning_; }
     const Rally& rally() const { return rally_; }
+    // Where the player stands on the floor, in world metres.
+    base::Vec3 body(Side side) const { return animators_[index_of(side)].body(); }
+    // How fast the player's shoe is dragged or slid over the floor, m/s; the squeak follows it.
+    float friction(Side side) const { return animators_[index_of(side)].friction(); }
     bool fitting() const { return fitting_; }
 
 private:

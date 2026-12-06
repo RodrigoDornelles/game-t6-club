@@ -34,3 +34,7 @@ body-arm-max=1.5
 
 [limits.male]
 gender="male"
+
+[limits.sfx]
+squeak-friction-min=0.3
+squeak-friction-full=4.3

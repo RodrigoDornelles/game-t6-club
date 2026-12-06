@@ -30,6 +30,9 @@ public:
     // 1 right after a hard landing, fading out.
     float landing() const { return landing_; }
 
+    // How fast a shoe is being dragged or slid over the floor right now (m/s, the faster of the two); zero while both feet are lifted or planted.
+    float friction() const { return friction_; }
+
 
 private:
     struct Step {
@@ -52,6 +55,7 @@ private:
     std::array<Step, 2> feet_;
     std::array<Foot, 2> output_;
     float landing_ = 0.0f;
+    float friction_ = 0.0f;
     base::Vec3 last_body_;
     float last_facing_ = 0.0f;
     bool started_ = false;

@@ -158,6 +158,19 @@ base::Result<void> apply_limit(Manifest& manifest, std::map<std::string, std::ar
     return {};
 }
 
+// [limits.sfx]: squeak-friction-min and squeak-friction-full, both above zero.
+base::Result<void> apply_sound_limit(Manifest& manifest, const TomlEntry& entry) {
+    float* target = entry.key == "squeak-friction-min" ? &manifest.sound.squeak_min : entry.key == "squeak-friction-full" ? &manifest.sound.squeak_full : nullptr;
+    if (!target) {
+        manifest.warnings.push_back(unknown_key(entry));
+        return {};
+    }
+    const auto amount = parse_float(entry.value);
+    if (!amount || *amount <= 0.0f) return base::fail(invalid_value(entry) + ", expected a number above 0");
+    *target = *amount;
+    return {};
+}
+
 }
 
 std::optional<Orientation> parse_orientation(std::string_view text) {
@@ -188,9 +201,11 @@ base::Result<Manifest> parse_manifest(std::string_view text) {
         if (entry.table == "core.options") applied = apply_option(manifest, entry);
         else if (const auto index = person_index(entry)) applied = apply_person(manifest, *index, entry);
         else if (entry.table == "limits.female" || entry.table == "limits.male") applied = apply_limit(manifest, ends, entry);
+        else if (entry.table == "limits.sfx") applied = apply_sound_limit(manifest, entry);
         else manifest.warnings.push_back(unknown_key(entry));
         if (!applied) return std::unexpected{std::move(applied.error())};
     }
+    if (manifest.sound.squeak_full <= manifest.sound.squeak_min) manifest.sound.squeak_full = manifest.sound.squeak_min * 2.0f;
 
     for (game::Body body : game::kBodies) {
         const std::string table = body == game::Body::Feminine ? "limits.female" : "limits.male";

@@ -64,6 +64,7 @@ void Footwork::update(Vec3 body, Vec3 velocity, float facing, float half_stance,
     }
 
     landing_ *= std::exp(-8.0f * dt);
+    friction_ = 0.0f;
 
     for (int i = 0; i < 2; ++i) {
         Step& foot = feet_[static_cast<std::size_t>(i)];
@@ -156,6 +157,10 @@ void Footwork::update(Vec3 body, Vec3 velocity, float facing, float half_stance,
             out.position.y = foot.lift * std::sin(base::kPi * progress);
             out.yaw = foot.from_yaw + (foot.to_yaw - foot.from_yaw) * smooth(progress);
             out.roll = foot.edge * std::sin(base::kPi * std::min(1.0f, progress * 1.15f));
+            // A dragged foot rubs the whole way; a lunging one only as it lands and slides to a stop.
+            const float rubbing = foot.drag ? 1.0f : foot.hard ? std::clamp((progress - 0.6f) / 0.4f, 0.0f, 1.0f) : 0.0f;
+            const float stride = std::hypot(foot.to.x - foot.from.x, foot.to.z - foot.from.z);
+            friction_ = std::max(friction_, rubbing * stride / foot.duration * 6.0f * progress * (1.0f - progress));
         }
     }
 }

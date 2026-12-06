@@ -113,6 +113,9 @@ struct StrokeLabel {
     float age = 1000.0f;
 };
 
+// A sound the interface asks for; the core turns it into audio.
+enum class Cue : std::uint8_t { Move, Confirm, Back, PointScored, GamePoint, MatchPoint };
+
 struct MatchState {
     std::array<StrokeLabel, 4> labels;
     std::size_t next_label = 0;
@@ -122,6 +125,7 @@ struct MatchState {
     // 0 nothing at stake, 1 game point, 2 match point; a toast shows when it rises.
     int stakes = 0;
     unsigned games_played = 0;
+    unsigned seen_points = 0;
     std::array<char, 48> toast_text{};
     std::string_view toast;
     float toast_age = 1000.0f;
@@ -179,6 +183,17 @@ struct App {
     const settings::Settings& settings() const { return session.settings; }
     // True once after the player changed a setting; reading it clears it.
     bool settings_changed() { return std::exchange(settings_dirty, false); }
+
+    std::array<Cue, 8> cue_queue{};
+    std::size_t cue_count = 0;
+    void play(Cue cue) {
+        if (cue_count < cue_queue.size()) cue_queue[cue_count++] = cue;
+    }
+    // The sounds asked for since the last call, which the core plays.
+    std::span<const Cue> take_cues() {
+        const std::size_t count = std::exchange(cue_count, 0);
+        return {cue_queue.data(), count};
+    }
 };
 
 const Page& top(const App& app);

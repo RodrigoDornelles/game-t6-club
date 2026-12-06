@@ -45,6 +45,9 @@ void announce(App& app) {
             holder = side;
         }
     }
+    if (stakes > match.stakes) app.play(stakes == 1 ? Cue::GamePoint : Cue::MatchPoint);
+    else if (app.game.rally().points() != match.seen_points) app.play(Cue::PointScored);
+    match.seen_points = app.game.rally().points();
     if (stakes > match.stakes) say(match, i18n::format("{0} · {1}", {i18n::tr(kStakes[static_cast<std::size_t>(stakes)]), i18n::tr(full_name(lineup, holder))}));
     match.stakes = stakes;
 

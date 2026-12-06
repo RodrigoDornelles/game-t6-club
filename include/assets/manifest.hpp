@@ -29,6 +29,12 @@ struct Resolution {
 // the top landing on the right), for a device held the other way. Flip is Auto flipped.
 enum class Orientation : unsigned char { Auto, Portrait, Landscape, Flip, PortraitFlipped, LandscapeFlipped };
 
+// [limits.sfx]: how hard a shoe must rub the floor (m/s, see Game::friction) to squeak, and how hard for the squeak to be at its loudest.
+struct SoundLimits {
+    float squeak_min = 0.3f;
+    float squeak_full = 4.3f;
+};
+
 struct Manifest {
     game::Roster roster;
     // The names of the two people, as written in the content file; nothing shows them yet.
@@ -41,6 +47,7 @@ struct Manifest {
     std::optional<Resolution> resolution;
     // When set it wins over the frontend's orientation option.
     std::optional<Orientation> orientation;
+    SoundLimits sound;
     // One line per key that starts with kKeyPrefix and is not known (a typo), for the caller to log.
     std::vector<std::string> warnings;
 };

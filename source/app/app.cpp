@@ -248,6 +248,7 @@ void frame(App& app, const Controls& controls, float dt, ui::DrawList& list) {
     const ui::Vec2 screen_size = list.screen().size();
     const ui::NavInput presses = app.navigator.update(controls.nav, dt, screen_size);
     app.pointer = presses.pointer;
+    if (presses.back && top(app).screen != Screen::Match) app.play(Cue::Back);
     if (!presses.pointer.down) app.orbiting = false;
     const bool looking = steer_look(app, presses);
     app.look.shown = ui::approach(app.look.shown, app.look.on ? 1.0f : 0.0f, dt, list.theme().look_time);
@@ -273,11 +274,14 @@ void look_around(App& app) {
 }
 
 int navigate(App& app, std::span<const ui::Rect> items, ui::Dir move, const ui::NavInput& in, ui::ItemMask enabled) {
+    const int before = app.focus.current();
     const int tapped = app.focus.point(items, in.pointer, enabled);
     app.focus.move(items, move, enabled);
     app.focus.update(items.size(), app.dt, ui::kTheme.focus_time);
-    if (tapped >= 0) return tapped;
-    return in.ok && ui::enabled(enabled, app.focus.current()) ? app.focus.current() : -1;
+    const int chosen = tapped >= 0 ? tapped : in.ok && ui::enabled(enabled, app.focus.current()) ? app.focus.current() : -1;
+    if (chosen >= 0) app.play(Cue::Confirm);
+    else if (app.focus.current() != before) app.play(Cue::Move);
+    return chosen;
 }
 
 std::span<const std::string_view> debug_screens() { return kDebugScreens; }

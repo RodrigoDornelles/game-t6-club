@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "game/court.hpp"
 #include "game/moves.hpp"
@@ -58,6 +60,16 @@ struct Event {
     Side side = Side::Home;
     Contact contact = Contact::None;
 };
+
+// Where the ball touched something this update, for whoever makes the sounds: x is across the table, speed the one it arrived with.
+enum class Touch : std::uint8_t { Table, Floor, Net };
+struct Bounce {
+    Touch touch = Touch::Table;
+    float x = 0.0f;
+    float z = 0.0f;
+    float speed = 0.0f;
+};
+inline constexpr std::size_t kMaxBounces = 6;
 
 // A scripted match: shots with chosen spin and direction are launched so that, spin and drag included, they land on
 // a chosen spot; points end after a set number of shots with one nobody returns, then both players catch their breath.
@@ -120,6 +132,8 @@ public:
     // 1 when the player is centred over their feet, lower after a long lunge until they recover; an unbalanced player is slow to react and to run.
     float balance(Side side) const { return balance_[index_of(side)]; }
     const Event& last_event() const { return last_event_; }
+    // What the ball touched during the last update(), in order.
+    std::span<const Bounce> bounces() const { return {bounces_.data(), bounce_count_}; }
 
     const Ball& ball() const { return ball_; }
     Phase phase() const { return phase_; }
@@ -204,6 +218,8 @@ private:
     std::array<Control, 2> control_{Control::Bot, Control::Bot};
     std::array<Swing, 2> swing_{};
     Event last_event_;
+    std::array<Bounce, kMaxBounces> bounces_{};
+    std::size_t bounce_count_ = 0;
     unsigned events_ = 0;
     float intent_error_ = 0.0f;
     float clock_ = 0.0f;

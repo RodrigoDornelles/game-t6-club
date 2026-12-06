@@ -8,6 +8,9 @@
 #include <libretro.h>
 
 #include "app/app.hpp"
+#include "audio/events.hpp"
+#include "audio/mixer.hpp"
+#include "audio/stepper.hpp"
 #include "game/game.hpp"
 #include "assets/files.hpp"
 #include "assets/manifest.hpp"
@@ -55,6 +58,11 @@ struct Runtime {
     std::chrono::steady_clock::time_point changed_at{};
     std::chrono::steady_clock::time_point shape_ready_at{};
 
+    std::unique_ptr<audio::Mixer> sound;
+    std::array<audio::Stepper, 2> steppers;
+    unsigned heard_events = 0;
+    std::uint32_t sound_seed = 1;
+
     ui::Typography typography;
     ui::DrawList list;
     render::UiAssets interface;
@@ -65,6 +73,7 @@ struct Runtime {
 
 retro_environment_t environment = nullptr;
 retro_video_refresh_t video_refresh = nullptr;
+retro_audio_sample_batch_t audio_batch = nullptr;
 retro_input_poll_t input_poll = nullptr;
 retro_input_state_t input_state = nullptr;
 retro_log_printf_t log_printf = nullptr;
@@ -361,6 +370,61 @@ void report_events() {
     log(RETRO_LOG_INFO, std::string{event.side == game::Side::Home ? "home " : "away "} + contact_name(event.contact));
 }
 
+constexpr float kSampleRate = 44100.0f;
+constexpr std::size_t kAudioFrames = static_cast<std::size_t>(kSampleRate / static_cast<float>(kFramesPerSecond));
+
+void set_volumes() {
+    Runtime& state = *runtime;
+    if (!state.sound) return;
+    for (std::size_t i = 0; i < settings::kChannelCount; ++i) state.sound->set_volume(static_cast<audio::Channel>(i), state.settings.volume[i]);
+}
+
+constexpr std::array<audio::Sound, 6> kCueSounds{audio::Sound::MenuMove, audio::Sound::Confirm, audio::Sound::Back, audio::Sound::PointScored, audio::Sound::GamePoint, audio::Sound::MatchPoint};
+
+// The sounds of this frame: the ball's touches, the strokes, the shoes and whatever the interface asked for.
+void make_sounds() {
+    Runtime& state = *runtime;
+    if (!state.sound) return;
+    audio::Mixer& mixer = *state.sound;
+    const game::Rally& rally = state.session.rally();
+    const auto seed = [&state] { return state.sound_seed += 2654435761u; };
+    constexpr float kFar = audio::kTableLength;
+
+    if (rally.events() != state.heard_events) {
+        state.heard_events = rally.events();
+        const game::Event& event = rally.last_event();
+        const game::Ball& ball = rally.ball();
+        const std::size_t move = rally.last_move(event.side);
+        const float strength = std::clamp(0.3f + 0.8f * game::kMoves[move].difficulty, 0.0f, 1.0f);
+        const bool near_side = event.side == game::Side::Home;
+        const int contact = static_cast<int>(event.contact);
+        if (contact >= static_cast<int>(game::Contact::Perfect) && contact <= static_cast<int>(game::Contact::Poor)) {
+            audio::paddle_hit(mixer, ball.position.x, near_side, strength, ball.velocity.length(), static_cast<audio::Contact>(contact - 1), seed());
+        }
+    }
+    for (const game::Bounce& bounce : rally.bounces()) {
+        const bool near_side = bounce.z > 0.0f;
+        if (bounce.touch == game::Touch::Table) audio::table_bounce(mixer, bounce.x, near_side, bounce.speed, seed());
+        else mixer.play(bounce.touch == game::Touch::Net ? audio::Sound::NetCord : audio::Sound::FloorBounce,
+                        {.x = bounce.x, .distance = near_side ? 0.0f : kFar, .velocity = std::clamp(bounce.speed / audio::kFastBall, 0.0f, 1.0f), .seed = seed()});
+    }
+    for (game::Side side : game::kSides) {
+        state.steppers[game::index_of(side)].update(mixer, state.session.friction(side), state.session.body(side).x, side == game::Side::Home ? 0.0f : kFar, seed());
+    }
+    if (state.flow) {
+        for (app::Cue cue : state.flow->take_cues()) mixer.play(kCueSounds[static_cast<std::size_t>(cue)], {.seed = seed()});
+    }
+}
+
+void send_audio() {
+    Runtime& state = *runtime;
+    if (!audio_batch) return;
+    static std::array<std::int16_t, 2 * kAudioFrames> buffer;
+    if (state.sound) state.sound->render(buffer.data(), kAudioFrames);
+    else buffer.fill(0);
+    audio_batch(buffer.data(), kAudioFrames);
+}
+
 void report_moves() {
     static unsigned reported = 0;
     const game::Rally& rally = runtime->session.rally();
@@ -442,6 +506,7 @@ void apply_settings() {
     Runtime& state = *runtime;
     state.settings = state.flow->settings();
     state.session.set_bounce(state.settings.bounce == settings::Bounce::On);
+    set_volumes();
     if (auto applied = assets::apply(state.content, state.settings); !applied) log(RETRO_LOG_ERROR, applied.error().message);
     if (state.renderer) {
         if (auto applied = state.renderer->apply(state.settings, state.content); !applied) log(RETRO_LOG_ERROR, applied.error().message);
@@ -490,7 +555,7 @@ RETRO_API void retro_set_environment(retro_environment_t callback) {
 
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t callback) { video_refresh = callback; }
 RETRO_API void retro_set_audio_sample(retro_audio_sample_t) {}
-RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t) {}
+RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t callback) { audio_batch = callback; }
 RETRO_API void retro_set_input_poll(retro_input_poll_t callback) { input_poll = callback; }
 RETRO_API void retro_set_input_state(retro_input_state_t callback) { input_state = callback; }
 
@@ -511,7 +576,7 @@ RETRO_API void retro_get_system_av_info(retro_system_av_info* info) {
     *info = {};
     info->geometry = geometry_of(runtime ? runtime->resolution : kDefaultResolution);
     info->timing.fps = kFramesPerSecond;
-    info->timing.sample_rate = 44100.0;
+    info->timing.sample_rate = static_cast<double>(kSampleRate);
 }
 
 RETRO_API void retro_set_controller_port_device(unsigned, unsigned) {}
@@ -565,6 +630,9 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     runtime->orientation_fixed = parsed->orientation.has_value();
     runtime->orientation = parsed->orientation ? *parsed->orientation : read_orientation();
     runtime->settings = initial;
+    runtime->sound = std::make_unique<audio::Mixer>(kSampleRate);
+    for (audio::Stepper& stepper : runtime->steppers) stepper.set_limits(parsed->sound.squeak_min, parsed->sound.squeak_full);
+    set_volumes();
     runtime->session.set_bounce(initial.bounce == settings::Bounce::On);
     runtime->settings_path = settings_path;
     runtime->session.set_aspect(aspect_of(layout_of(resolution, turn_now())));
@@ -613,6 +681,8 @@ RETRO_API void retro_run() {
     refresh_shapes();
     report_events();
     report_moves();
+    make_sounds();
+    send_audio();
 
     if (!runtime->renderer) {
         video_refresh(nullptr, width, height, 0);

@@ -78,8 +78,8 @@ msgstr "Volume dos tênis"
 msgid "Language"
 msgstr "Idioma"
 
-msgid "Sound is not in yet. Your levels are kept for when it is."
-msgstr "O som ainda não chegou. Seus níveis ficam guardados para quando chegar."
+msgid "Music is not in yet. Your level is kept for when it is."
+msgstr "A música ainda não chegou. Seu nível fica guardado para quando chegar."
 
 msgid "Change"
 msgstr "Mudar"
