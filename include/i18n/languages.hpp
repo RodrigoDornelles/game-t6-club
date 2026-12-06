@@ -7,7 +7,7 @@
 
 #include "i18n/catalog.hpp"
 
-namespace pingping::i18n {
+namespace T6::i18n {
 
 // A language the game ships: the code settings keep, the name it is called in itself and its translations.
 struct Language {

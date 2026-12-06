@@ -7,7 +7,7 @@
 #include "game/camera_style.hpp"
 #include "game/orbit_camera.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 struct CameraDrive {
     float orbit = 0.0f;

@@ -4,7 +4,7 @@
 
 #include "app/app.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 // Every screen is a pair of free functions: `enter` runs when it opens, `run` once per frame with the presses of that frame. A screen
 // handles its input, changes the app or the game, and draws; the frame has already stepped the game.

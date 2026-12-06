@@ -4,7 +4,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 class OrbitCamera {
 public:

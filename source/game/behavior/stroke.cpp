@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace pingping::game {
+namespace T6::game {
 
 namespace {
 

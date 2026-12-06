@@ -6,7 +6,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // FirstPerson and Overhead come after Free so that a table indexed by the older styles keeps its meaning.
 enum class CameraStyle : std::uint8_t { Broadcast, Behind, Side, Court, Free, FirstPerson, Overhead };

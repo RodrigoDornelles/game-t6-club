@@ -4,7 +4,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Plants each foot in the world and decides when and how to take it somewhere else. A planted foot never slides.
 // Sideways, the foot on the side of travel reaches out and plants first and only then is the other brought in, dragged along

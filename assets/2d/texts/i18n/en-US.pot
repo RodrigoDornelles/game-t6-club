@@ -261,9 +261,6 @@ msgstr ""
 msgid "The Tidy Tactical\nTable Tennis TV Club"
 msgstr ""
 
-msgid "Spin, placement and a little patience."
-msgstr ""
-
 msgid "Choose who plays."
 msgstr ""
 
@@ -465,3 +462,50 @@ msgstr ""
 msgid "What the sticks and the other buttons do."
 msgstr ""
 
+msgid "Every NPC has a personality"
+msgstr ""
+
+msgid "Infinite"
+msgstr ""
+
+msgid "Until you quit"
+msgstr ""
+
+msgid "Stroke names"
+msgstr ""
+
+msgid "The stroke rises over the player."
+msgstr ""
+
+msgid "MATCH STYLE"
+msgstr ""
+
+msgid "Realtime"
+msgstr ""
+
+msgid "Turn"
+msgstr ""
+
+msgid "Play it live"
+msgstr ""
+
+msgid "Turn mode is not available yet"
+msgstr ""
+
+msgid "Style"
+msgstr ""
+
+msgid "Length"
+msgstr ""
+
+msgid "Hardcore"
+msgstr ""
+
+msgid "Press ahead and the stroke waits for the ball"
+msgstr ""
+
+msgid "No pressing ahead: time every stroke"
+msgstr ""
+
+msgid "Time slows while you choose each stroke"
+msgstr ""

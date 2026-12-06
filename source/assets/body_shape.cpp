@@ -8,7 +8,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
 

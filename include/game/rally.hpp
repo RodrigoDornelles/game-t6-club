@@ -10,7 +10,7 @@
 #include "game/side.hpp"
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 inline constexpr float kBallRadius = 0.02f;
 using base::kGravity;
@@ -70,6 +70,8 @@ public:
 
     // Handing a player over mid-ball is safe: a bot stops pressing on its own, and a bot taking over picks its stroke and times it.
     void set_control(Side side, Control control);
+    // A human who presses before the ball is near enough loses the stroke instead of having it queued.
+    void set_strict(bool strict) { strict_ = strict; }
     Control control(Side side) const { return control_[index_of(side)]; }
     // A person's stroke, as read by the controller. A stroke finished before the ball is close enough waits and starts when the
     // swing will end where the ball is, a late one is swung a little faster; either way the player's own clumsiness (a harder stroke,
@@ -224,6 +226,7 @@ private:
     std::array<float, 2> charge_used_{};
     std::array<bool, 2> charging_{};
     std::array<bool, 2> queued_{};
+    bool strict_ = false;
     float early_stretch_ = 0.0f;
     float early_strain_ = 0.0f;
     bool known_ = false;

@@ -5,7 +5,7 @@
 
 #include "game/body.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 namespace {
 

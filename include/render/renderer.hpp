@@ -12,7 +12,7 @@
 #include "base/result.hpp"
 #include "settings/settings.hpp"
 
-namespace pingping::render {
+namespace T6::render {
 
 struct RenderTarget {
     unsigned int framebuffer;

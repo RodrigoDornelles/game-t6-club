@@ -3,7 +3,7 @@
 #include "game/court.hpp"
 #include "assets/mesh_data.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 MeshData build_table(const game::Court& court);
 

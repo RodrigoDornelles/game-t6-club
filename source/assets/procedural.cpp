@@ -7,7 +7,7 @@
 #include "game/rally.hpp"
 #include "game/scene.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
 

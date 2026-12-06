@@ -5,7 +5,7 @@
 
 #include "ui/draw_list.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 // Widgets are plain data plus a draw() overload. They keep no state: the screen owns values and a Focus, and hands each widget its
 // rect and its eased emphasis (Focus::emphasis, 0 at rest, 1 focused). Strings are views and must live until the frame is drawn.
@@ -33,6 +33,7 @@ struct Pick {
     std::string_view title;
     std::string_view caption;
     bool selected = false;
+    bool disabled = false;
 };
 void draw(DrawList& list, const Pick& pick, Rect area, float focus);
 
@@ -91,6 +92,12 @@ struct Choice {
     std::string_view value;
     std::string_view description;
 };
+// The two round buttons that step a Choice, for hit-testing a pointer.
+struct ChoiceButtons {
+    Rect previous;
+    Rect next;
+};
+ChoiceButtons choice_buttons(const DrawList& list, const Choice& choice, Rect area);
 void draw(DrawList& list, const Choice& choice, Rect area, float focus);
 
 // Labels in a row with an accent underline under the selected one. `selected` is a float so the underline can slide between tabs.

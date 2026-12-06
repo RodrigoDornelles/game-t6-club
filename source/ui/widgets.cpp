@@ -4,7 +4,7 @@
 #include <charconv>
 #include <cmath>
 
-namespace pingping::ui {
+namespace T6::ui {
 
 namespace {
 
@@ -168,6 +168,17 @@ void draw(DrawList& list, const Button& button, Rect area, float focus) {
 
 void draw(DrawList& list, const Pick& pick, Rect area, float focus) {
     const Theme& theme = list.theme();
+    if (pick.disabled) {
+        const float radius = theme.radius_card;
+        list.rect(area, theme.inert, radius);
+        list.outline(area, theme.line, 1.5f, radius);
+        const float title_height = list.typography().line_height(TextStyle::Heading);
+        const float caption_height = list.typography().line_height(TextStyle::Caption);
+        const float top = area.center().y - (title_height + caption_height + 4.0f) * 0.5f;
+        list.text({area.center().x, list.baseline_in(top, TextStyle::Heading)}, TextStyle::Heading, pick.title, theme.inert_ink, Align::Center);
+        list.text({area.center().x, list.baseline_in(top + title_height + 4.0f, TextStyle::Caption)}, TextStyle::Caption, pick.caption, theme.inert_ink, Align::Center);
+        return;
+    }
     const Rect r = area.scaled(1.0f + theme.focus_scale * focus);
     const float radius = theme.radius_card;
     list.shadow(r.inset(8.0f, 4.0f), (pick.selected ? theme.accent : theme.shadow).faded((pick.selected ? 0.18f : 0.0f) + 0.35f * focus), 20.0f, radius, 8.0f);
@@ -311,19 +322,38 @@ float value_at(const DrawList& list, const Slider& slider, Rect area, float x) {
     return lerp(slider.min, slider.max, t);
 }
 
+namespace {
+
+constexpr float kStepButton = 30.0f;
+constexpr float kStepGap = 8.0f;
+constexpr float kStepValue = 132.0f;
+constexpr float kChoicePadding = 18.0f;
+
+}
+
+ChoiceButtons choice_buttons(const DrawList& list, const Choice& choice, Rect area) {
+    const Rect inner = area.inset(kChoicePadding, 12.0f);
+    const Rect heading = choice.description.empty() ? inner : inner.top_slice(list.typography().line_height(TextStyle::Body));
+    const float y = heading.center().y - kStepButton * 0.5f;
+    const float next = heading.right() - kStepButton;
+    return {{next - 2.0f * kStepGap - kStepValue - kStepButton, y, kStepButton, kStepButton}, {next, y, kStepButton, kStepButton}};
+}
+
 void draw(DrawList& list, const Choice& choice, Rect area, float focus) {
     const Theme& theme = list.theme();
     const Typography& type = list.typography();
     row_focus(list, area, focus);
-    const Rect inner = area.inset(18.0f, 12.0f);
+    const Rect inner = area.inset(kChoicePadding, 12.0f);
     const Rect heading = choice.description.empty() ? inner : inner.top_slice(type.line_height(TextStyle::Body));
-    const float chevron = 16.0f * focus;
+    const ChoiceButtons buttons = choice_buttons(list, choice, area);
     list.label(heading, TextStyle::Body, choice.label, theme.ink);
-    list.label(heading.offset(-chevron - 4.0f * focus, 0.0f), TextStyle::Strong, choice.value, mix(theme.ink, theme.accent, focus), Align::Right);
-    if (focus > 0.001f) {
-        const float value_left = heading.right() - chevron - 4.0f - type.measure(TextStyle::Strong, choice.value);
-        list.label({value_left - 18.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "‹", theme.accent.faded(focus), Align::Center);
-        list.label({heading.right() - 12.0f, heading.y, 12.0f, heading.h}, TextStyle::Strong, "›", theme.accent.faded(focus), Align::Center);
+    const Rect value{buttons.previous.right() + kStepGap, heading.y, kStepValue, heading.h};
+    list.label(value, TextStyle::Strong, choice.value, mix(theme.ink, theme.accent, focus), Align::Center);
+    const std::array<std::pair<Rect, std::string_view>, 2> sides{{{buttons.previous, "‹"}, {buttons.next, "›"}}};
+    for (const auto& [box, glyph] : sides) {
+        list.rect(box, theme.card, box.h * 0.5f);
+        list.outline(box, mix(theme.track, theme.accent, focus), 1.5f, box.h * 0.5f);
+        list.label(box, TextStyle::Strong, glyph, theme.accent, Align::Center);
     }
     if (choice.description.empty()) return;
     const Rect line = inner.bottom_slice(type.line_height(TextStyle::Caption));

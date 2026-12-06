@@ -7,7 +7,7 @@
 #include "base/result.hpp"
 #include "settings/settings.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 // Largest side of the decoded atlas; a bigger source is box-filtered down by a whole factor, so 1024 keeps the full resolution.
 constexpr int skin_size(settings::Quality quality) {

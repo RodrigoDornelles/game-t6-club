@@ -8,7 +8,7 @@
 #include "game/behavior/controller.hpp"
 #include "i18n/catalog.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 
@@ -50,12 +50,6 @@ constexpr std::array<std::string_view, 2> kTouchNotes{
     "A mouse works the same: click, hold, drag.",
     "The drag is the arrow; a stroke plays once the pointer rests.",
 };
-
-std::string titled(std::string_view name) {
-    std::string title{name};
-    title.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(title.front())));
-    return title;
-}
 
 // The stroke a joystick press really plays: the button pressed briefly with the arrow (and R1) held, the ball coming.
 std::size_t probe(const StrokeButton& button, game::Dir dir, bool malice) {
@@ -124,6 +118,12 @@ std::string number(const char* format, float value) {
     return {buffer.data(), static_cast<std::size_t>(std::clamp(written, 0, static_cast<int>(buffer.size()) - 1))};
 }
 
+}
+
+std::string titled(std::string_view name) {
+    std::string title{name};
+    title.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(title.front())));
+    return title;
 }
 
 std::string keys_of(const game::Chord& chord) {

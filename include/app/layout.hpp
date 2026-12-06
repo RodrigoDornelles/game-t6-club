@@ -10,7 +10,7 @@
 #include "ui/navigator.hpp"
 #include "ui/widgets.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 // The usual keys, so every screen says the same thing the same way.
 inline constexpr ui::Hint kMoveHint{"↑↓←→", "Move"};

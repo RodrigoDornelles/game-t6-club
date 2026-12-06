@@ -7,7 +7,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 inline constexpr std::size_t kMaxJoints = 48;
 

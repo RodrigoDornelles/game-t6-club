@@ -8,7 +8,7 @@
 #include "app/layout.hpp"
 #include "app/screens.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 
@@ -42,7 +42,7 @@ constexpr Row volume_row(std::string_view label) {
             [](settings::Settings& s, int v) { s.volume[at] = static_cast<std::uint8_t>(std::clamp(v, 0, settings::kMaxVolume)); }};
 }
 
-constexpr std::array<Row, 9> kRows{{
+constexpr std::array<Row, 10> kRows{{
     {kGraphics, Kind::Choice, "Shadows", {"Off", "Low", "High"}, {"Lightest.", "A soft spot under each player.", "Real shadows. Heaviest."}, 3,
      [](const settings::Settings& s) { return as_int(s.shadows); }, [](settings::Settings& s, int v) { s.shadows = static_cast<settings::Shadows>(v); }},
     {kGraphics, Kind::Choice, "Models", {"Low", "Medium", "High"}, {}, 3, [](const settings::Settings& s) { return as_int(s.models); },
@@ -51,6 +51,8 @@ constexpr std::array<Row, 9> kRows{{
      [](settings::Settings& s, int v) { s.textures = static_cast<settings::Quality>(v); }},
     {kGraphics, Kind::Choice, "Bounce physics", {"Off", "On", ""}, {"Rigid bodies. Lightest.", "Bust, glutes and skirt move.", ""}, 2,
      [](const settings::Settings& s) { return as_int(s.bounce); }, [](settings::Settings& s, int v) { s.bounce = static_cast<settings::Bounce>(v); }},
+    {kGraphics, Kind::Choice, "Stroke names", {"Off", "On", ""}, {"", "The stroke rises over the player.", ""}, 2,
+     [](const settings::Settings& s) { return as_int(s.stroke_names); }, [](settings::Settings& s, int v) { s.stroke_names = static_cast<settings::StrokeNames>(v); }},
     {kAudio, Kind::Choice, "Music", {"Classic", "Rock", ""}, {}, 2, [](const settings::Settings& s) { return as_int(s.music); },
      [](settings::Settings& s, int v) { s.music = static_cast<settings::Music>(v); }},
     volume_row<settings::Channel::Master>("Master volume"),
@@ -159,7 +161,21 @@ void run_options(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const int focus = app.focus.current();
     const int step = in.horizontal();
     const int tab_step = static_cast<int>(in.next) - static_cast<int>(in.previous) + (focus == 0 ? step : 0);
-    const int chosen = navigate(app, spots, step != 0 ? ui::Dir::None : in.move, in);
+    int tapped_step = 0;
+    int tapped_row = -1;
+    for (std::size_t i = 0; in.pointer.tapped() && state.tab != kLanguage && i < page.count; ++i) {
+        const Row& row = *page.rows[i];
+        if (row.kind != Kind::Choice || !items[i + 1].contains(in.pointer.at)) continue;
+        const int value = row.get(settings);
+        const ui::ChoiceButtons buttons = ui::choice_buttons(list, ui::Choice{row.label, row.values[static_cast<std::size_t>(value)], row.descriptions[static_cast<std::size_t>(value)]}, items[i + 1]);
+        tapped_step = buttons.previous.contains(in.pointer.at) ? -1 : 0;
+        tapped_row = static_cast<int>(i) + 1;
+    }
+    int chosen = navigate(app, spots, step != 0 ? ui::Dir::None : in.move, in);
+    if (tapped_step != 0 && chosen == tapped_row) {
+        change(app, *page.rows[static_cast<std::size_t>(chosen - 1)], tapped_step);
+        chosen = -1;
+    }
     if (tab_step != 0) state.tab = (state.tab + tab_step + kTabCount) % kTabCount;
     if (chosen == 0) {
         const int tapped = in.pointer.tapped() ? ui::tab_at(list, tabs, tab_bar, in.pointer.at) : (state.tab + 1) % kTabCount;

@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace pingping::base {
+namespace T6::base {
 
 struct Error {
     std::string message;

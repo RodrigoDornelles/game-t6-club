@@ -4,7 +4,7 @@
 #include "game/input.hpp"
 #include "game/moves.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Every threshold of the pointer play in one place. Distances are fractions of the screen's shorter side, times are seconds.
 inline constexpr float kDragDistance = 0.07f;

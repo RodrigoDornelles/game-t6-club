@@ -5,7 +5,7 @@
 #include "assets/mesh_data.hpp"
 #include "game/skeleton.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 // Edge collapse driven by quadric error. The error is the largest distance, in model units, a vertex may move
 // when its edge collapses; UV seams, skin weights and normals count as part of that distance, so a collapse

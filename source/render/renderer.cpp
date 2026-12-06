@@ -8,7 +8,7 @@
 #include "base/math.hpp"
 #include "game/rally.hpp"
 
-namespace pingping::render {
+namespace T6::render {
 
 namespace {
 

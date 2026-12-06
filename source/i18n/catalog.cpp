@@ -1,6 +1,6 @@
 #include "i18n/catalog.hpp"
 
-namespace pingping::i18n {
+namespace T6::i18n {
 
 namespace {
 

@@ -19,7 +19,7 @@
 
 namespace {
 
-using namespace pingping;
+using namespace T6;
 using render::Renderer;
 
 struct Resolution {
@@ -75,14 +75,14 @@ std::unique_ptr<Runtime> runtime;
 
 void log(retro_log_level level, const std::string& message) {
     if (log_printf) {
-        log_printf(level, "[pingping] %s\n", message.c_str());
+        log_printf(level, "[t6club] %s\n", message.c_str());
     } else {
-        std::fprintf(stderr, "[pingping] %s\n", message.c_str());
+        std::fprintf(stderr, "[t6club] %s\n", message.c_str());
     }
 }
 
 Resolution read_resolution() {
-    retro_variable variable{"pingping_resolution", nullptr};
+    retro_variable variable{"t6club_resolution", nullptr};
     unsigned width = 0;
     unsigned height = 0;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value &&
@@ -435,7 +435,7 @@ RETRO_API void retro_set_environment(retro_environment_t callback) {
     environment = callback;
 
     static const retro_variable variables[] = {
-        {"pingping_resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
+        {"t6club_resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
         {nullptr, nullptr},
     };
     callback(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(variables));
@@ -458,7 +458,7 @@ RETRO_API void retro_get_system_info(retro_system_info* info) {
     *info = {};
     info->library_name = "T6 Club";
     info->library_version = "0.1";
-    info->valid_extensions = "txt";
+    info->valid_extensions = "toml";
     info->need_fullpath = true;
     info->block_extract = true;
 }
@@ -475,7 +475,7 @@ RETRO_API void retro_reset() {}
 
 RETRO_API bool retro_load_game(const retro_game_info* content) {
     if (!content || !content->path) {
-        log(RETRO_LOG_ERROR, "content required: open pingpong.txt");
+        log(RETRO_LOG_ERROR, "content required: open assets/t6club.toml");
         return false;
     }
 

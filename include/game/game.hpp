@@ -19,7 +19,7 @@
 #include "game/score.hpp"
 #include "game/skeleton.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 struct Tuning {
     Side side = Side::Home;
@@ -29,6 +29,12 @@ struct Tuning {
 // Playing: everything advances. Paused: nothing but the camera does, and the scene is still composed. Finished: the match has a winner,
 // the players catch their breath and no new point is served.
 enum class Flow : std::uint8_t { Playing, Paused, Finished };
+
+// A place on the picture, 0..1 from the top left.
+struct ScreenPoint {
+    float x = 0.0f;
+    float y = 0.0f;
+};
 
 class Game {
 public:
@@ -46,6 +52,7 @@ public:
     // Changes who plays each side without touching the score; a human is handed a fresh controller.
     void set_lineup(Lineup lineup);
     const Lineup& lineup() const { return lineup_; }
+    void set_strict(bool strict) { rally_.set_strict(strict); }
     const Score& score() const { return score_; }
     Flow flow() const { return flow_; }
     bool finished() const { return flow_ == Flow::Finished; }
@@ -69,6 +76,9 @@ public:
         for (Animator& animator : animators_) animator.bounce(on);
     }
     float aspect() const { return camera_.aspect(); }
+    // Where a point of the world lands on the picture as the camera sees it right now: 0..1 from the top left, outside that when it is off
+    // screen; nothing when it is behind the camera.
+    std::optional<ScreenPoint> project(const base::Vec3& world) const;
     CameraStyle camera() const { return camera_.style(); }
     Tuning tuning() const { return tuning_; }
     const Rally& rally() const { return rally_; }

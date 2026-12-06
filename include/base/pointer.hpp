@@ -1,6 +1,6 @@
 #pragma once
 
-namespace pingping::base {
+namespace T6::base {
 
 // Where a mouse or a finger points, over the whole framebuffer: x and y from 0 (left, top) to 1 (right, bottom). `relative` is a mouse
 // the frontend only reports the motion of: x and y are that motion added up, so they say where it moved, not where the cursor is (good

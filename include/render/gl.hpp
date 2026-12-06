@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-namespace pingping::render::gl {
+namespace T6::render::gl {
 
 using GLenum = unsigned int;
 using GLuint = unsigned int;

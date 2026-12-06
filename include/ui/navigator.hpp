@@ -7,7 +7,7 @@
 #include "base/pointer.hpp"
 #include "ui/geometry.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 // What is held this frame. Recommended mapping (the libretro adapter fills it):
 //   up/down/left/right  RetroPad D-pad, left stick past 0.5, keyboard arrows, remote arrows

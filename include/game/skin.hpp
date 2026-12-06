@@ -7,7 +7,7 @@
 
 #include "game/body.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 enum class Skin : std::uint8_t { SkaterMasculine, TankFeminine };
 

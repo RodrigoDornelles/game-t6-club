@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 

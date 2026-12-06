@@ -6,8 +6,9 @@
 #include "app/layout.hpp"
 #include "app/screens.hpp"
 #include "assets/files.hpp"
+#include "assets/layout.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 
@@ -24,7 +25,7 @@ constexpr float kSectionGap = 26.0f;
 constexpr float kCreditsWidth = 780.0f;
 constexpr int kFadeBands = 6;
 constexpr float kFadeBand = 4.0f;
-constexpr std::string_view kMissingCredits = "Credits\nCredits.txt was not found next to the content file.";
+constexpr std::string_view kMissingCredits = "Credits\ncredits.txt was not found next to the content file.";
 
 float notes_height(const ui::DrawList& list, const ComboPage& page, float width) {
     if (page.notes.empty()) return 0.0f;
@@ -97,7 +98,7 @@ void run_combos(App& app, const ui::NavInput& in, ui::DrawList& list) {
 void enter_credits(App& app) {
     app.credits_view = {};
     if (!app.credits.sections.empty()) return;
-    auto loaded = assets::read_file(assets::join_path(app.options.directory, "Credits.txt"));
+    auto loaded = assets::read_file(assets::join_path(app.options.directory, assets::kCreditsFile));
     app.credits.parse(loaded ? std::move(*loaded) : std::string{kMissingCredits});
 }
 

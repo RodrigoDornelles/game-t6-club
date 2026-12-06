@@ -6,7 +6,7 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace pingping::i18n {
+namespace T6::i18n {
 
 struct TextHash {
     using is_transparent = void;

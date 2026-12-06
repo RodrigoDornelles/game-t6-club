@@ -1,22 +1,18 @@
 #include "assets/manifest.hpp"
 
+#include "assets/toml.hpp"
+
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <string>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
-
-std::string_view trim(std::string_view text) {
-    constexpr std::string_view kBlank = " \t\r";
-    const std::size_t begin = text.find_first_not_of(kBlank);
-    if (begin == std::string_view::npos) return {};
-    return text.substr(begin, text.find_last_not_of(kBlank) - begin + 1);
-}
 
 // from_chars, unlike strtof, ignores the locale a frontend may have set.
 std::optional<float> parse_float(std::string_view text) {
@@ -25,8 +21,6 @@ std::optional<float> parse_float(std::string_view text) {
     if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
     return value;
 }
-
-enum class Pass { Presets, Overrides };
 
 std::optional<unsigned> parse_side(std::string_view text) {
     unsigned value = 0;
@@ -57,9 +51,9 @@ constexpr std::array<Setting, 3> kSettings{{
          manifest.debug = std::string{value};
          return true;
      }},
-    {"player2", "enabled or disabled", [](Manifest& manifest, std::string_view value) {
-         if (value != "enabled" && value != "disabled") return false;
-         manifest.player2 = value == "enabled";
+    {"player2", "true or false", [](Manifest& manifest, std::string_view value) {
+         if (value != "true" && value != "false" && value != "enabled" && value != "disabled") return false;
+         manifest.player2 = value == "true" || value == "enabled";
          return true;
      }},
     {"resolution", "WxH with each side 320 to 1920, like 1280x720", [](Manifest& manifest, std::string_view value) {
@@ -69,61 +63,93 @@ constexpr std::array<Setting, 3> kSettings{{
      }},
 }};
 
-game::Appearance* appearance_named(game::Roster& roster, std::string_view side) {
-    if (side == "home") return &roster.home;
-    if (side == "away") return &roster.away;
-    return nullptr;
+constexpr std::string_view kFile = "t6club.toml";
+
+// The names the content file calls a trait by, as `siluete` and `glueto` were typed; "height" is known but nothing uses it yet.
+struct TraitName {
+    std::string_view name;
+    std::optional<game::Trait> trait;
+};
+constexpr std::array<TraitName, 10> kTraitNames{{{"silhouette", game::Trait::Silhouette}, {"siluete", game::Trait::Silhouette}, {"bust", game::Trait::Bust},
+                                                  {"glutes", game::Trait::Glutes}, {"gluteos", game::Trait::Glutes}, {"glueto", game::Trait::Glutes},
+                                                  {"arms", game::Trait::Arms}, {"arm", game::Trait::Arms}, {"legs", game::Trait::Legs}, {"height", std::nullopt}}};
+
+const TraitName* trait_name(std::string_view name) {
+    const auto found = std::find_if(kTraitNames.begin(), kTraitNames.end(), [&](const TraitName& entry) { return entry.name == name; });
+    return found == kTraitNames.end() ? nullptr : &*found;
 }
 
-// A preset replaces the whole shape, so it must land before any single trait that tunes it, whatever the line order.
-base::Result<void> apply(Manifest& manifest, Pass pass, std::string_view key, std::string_view value) {
-    const auto invalid = [&] { return "pingpong.txt: '" + std::string{key} + "' has invalid value '" + std::string{value} + "'"; };
+std::string unknown_key(const TomlEntry& entry) { return std::string{kFile} + ": unknown key '" + entry.key + "' in [" + entry.table + "] ignored"; }
 
-    if (key.starts_with(kKeyPrefix)) {
-        if (pass != Pass::Overrides) return {};
-        const std::string_view name = key.substr(kKeyPrefix.size());
-        const auto known = std::find_if(kSettings.begin(), kSettings.end(), [&](const Setting& setting) { return setting.name == name; });
-        if (known == kSettings.end()) {
-            manifest.warnings.push_back("pingpong.txt: unknown key '" + std::string{key} + "' ignored");
+std::string invalid_value(const TomlEntry& entry) { return std::string{kFile} + ": '" + entry.key + "' has invalid value '" + entry.value + "'"; }
+
+bool is_table(const TomlEntry& entry, std::string_view prefix) { return entry.table.starts_with(prefix); }
+
+// "person#1" -> 1, the order the people are written in: the first plays at home, the second away.
+std::optional<std::size_t> person_index(const TomlEntry& entry) {
+    if (!is_table(entry, "person#")) return std::nullopt;
+    const auto index = parse_side(std::string_view{entry.table}.substr(7));
+    if (!index || *index > 1) return std::nullopt;
+    return static_cast<std::size_t>(*index);
+}
+
+base::Result<void> apply_option(Manifest& manifest, const TomlEntry& entry) {
+    if (!entry.key.starts_with(kKeyPrefix)) {
+        manifest.warnings.push_back(unknown_key(entry));
+        return {};
+    }
+    const std::string_view name = std::string_view{entry.key}.substr(kKeyPrefix.size());
+    const auto known = std::find_if(kSettings.begin(), kSettings.end(), [&](const Setting& setting) { return setting.name == name; });
+    if (known == kSettings.end()) {
+        manifest.warnings.push_back(unknown_key(entry));
+        return {};
+    }
+    if (!known->apply(manifest, entry.value)) return base::fail(invalid_value(entry) + ", expected " + std::string{known->expects});
+    return {};
+}
+
+base::Result<void> apply_person(Manifest& manifest, std::size_t index, const TomlEntry& entry) {
+    game::Appearance& look = index == 0 ? manifest.roster.home : manifest.roster.away;
+    std::string_view field = entry.key;
+    if (field.starts_with("body-") || field.starts_with("body.")) field.remove_prefix(5);
+
+    if (field == "name") {
+        manifest.names[index] = entry.value;
+    } else if (field == "gender") {
+        // Settled before the rest, in apply_people.
+    } else if (field == "skin") {
+        const auto skin = game::skin_named(entry.value);
+        if (!skin) return base::fail(invalid_value(entry));
+        look.skin = *skin;
+    } else if (entry.key == "outfit.pants") {
+        if (entry.value != "skirt" && entry.value != "shorts") return base::fail(invalid_value(entry) + ", expected skirt or shorts");
+        look.skirt = entry.value == "skirt";
+    } else if (const TraitName* trait = trait_name(field); trait && entry.key.starts_with("body")) {
+        const auto amount = parse_float(entry.value);
+        if (!amount) return base::fail(invalid_value(entry));
+        if (trait->trait) game::value_of(look.shape, *trait->trait) = *amount;
+    } else {
+        manifest.warnings.push_back(unknown_key(entry));
+    }
+    return {};
+}
+
+// [limits.female] and [limits.male]: body-<trait>-min and -max. A range counts only when both ends are written.
+base::Result<void> apply_limit(Manifest& manifest, std::map<std::string, std::array<std::optional<float>, 2>>& ends, const TomlEntry& entry) {
+    std::string_view field = entry.key;
+    if (field == "gender") return {};
+    const bool low = field.ends_with("-min");
+    const bool high = field.ends_with("-max");
+    if ((low || high) && field.starts_with("body-")) {
+        const TraitName* trait = trait_name(field.substr(5, field.size() - 9));
+        if (trait) {
+            const auto amount = parse_float(entry.value);
+            if (!amount) return base::fail(invalid_value(entry));
+            if (trait->trait) ends[entry.table + "/" + std::string{game::name_of(*trait->trait)}][high ? 1 : 0] = *amount;
             return {};
         }
-        if (!known->apply(manifest, value)) return base::fail(invalid() + ", expected " + std::string{known->expects});
-        return {};
     }
-
-    const std::size_t dot = key.find('.');
-    game::Appearance* appearance = appearance_named(manifest.roster, key.substr(0, dot));
-    if (!appearance) return {};
-
-    if (dot == std::string_view::npos) {
-        if (pass != Pass::Presets) return {};
-        const auto body = game::body_named(value);
-        if (!body) return base::fail(invalid());
-        appearance->shape = game::preset(*body);
-        appearance->skirt = *body == game::Body::Feminine;
-        return {};
-    }
-    if (pass != Pass::Overrides) return {};
-
-    const std::string_view field = key.substr(dot + 1);
-    if (field == "skin") {
-        const auto skin = game::skin_named(value);
-        if (!skin) return base::fail(invalid());
-        appearance->skin = *skin;
-        return {};
-    }
-
-    if (field == "skirt") {
-        if (value != "on" && value != "off") return base::fail(invalid());
-        appearance->skirt = value == "on";
-        return {};
-    }
-
-    const auto trait = game::trait_named(field);
-    if (!trait) return {};
-    const auto amount = parse_float(value);
-    if (!amount) return base::fail(invalid());
-    game::value_of(appearance->shape, *trait) = *amount;
+    manifest.warnings.push_back(unknown_key(entry));
     return {};
 }
 
@@ -131,20 +157,32 @@ base::Result<void> apply(Manifest& manifest, Pass pass, std::string_view key, st
 
 base::Result<Manifest> parse_manifest(std::string_view text) {
     Manifest manifest;
+    const std::vector<TomlEntry> entries = parse_toml(text);
+    std::map<std::string, std::array<std::optional<float>, 2>> ends;
 
-    for (Pass pass : {Pass::Presets, Pass::Overrides}) {
-        std::string_view rest = text;
-        while (!rest.empty()) {
-            const std::size_t eol = rest.find('\n');
-            const std::string_view line = trim(rest.substr(0, eol));
-            rest = eol == std::string_view::npos ? std::string_view{} : rest.substr(eol + 1);
+    // A person's gender picks their body's skin before `skin` may change it, whatever the order of the lines.
+    for (const TomlEntry& entry : entries) {
+        const auto index = person_index(entry);
+        if (!index || entry.key != "gender") continue;
+        const auto body = entry.value == "female" ? std::optional{game::Body::Feminine} : entry.value == "male" ? std::optional{game::Body::Masculine} : std::nullopt;
+        if (!body) return base::fail(invalid_value(entry) + ", expected female or male");
+        (*index == 0 ? manifest.roster.home : manifest.roster.away).skin = game::skin_for(*body);
+    }
+    for (const TomlEntry& entry : entries) {
+        base::Result<void> applied;
+        if (entry.table == "core.options") applied = apply_option(manifest, entry);
+        else if (const auto index = person_index(entry)) applied = apply_person(manifest, *index, entry);
+        else if (entry.table == "limits.female" || entry.table == "limits.male") applied = apply_limit(manifest, ends, entry);
+        else manifest.warnings.push_back(unknown_key(entry));
+        if (!applied) return std::unexpected{std::move(applied.error())};
+    }
 
-            const std::size_t equals = line.find('=');
-            if (line.empty() || line.front() == '#' || equals == std::string_view::npos) continue;
-
-            if (auto applied = apply(manifest, pass, trim(line.substr(0, equals)), trim(line.substr(equals + 1))); !applied) {
-                return std::unexpected{std::move(applied.error())};
-            }
+    for (game::Body body : game::kBodies) {
+        const std::string table = body == game::Body::Feminine ? "limits.female" : "limits.male";
+        for (game::Trait trait : game::kTraits) {
+            const auto found = ends.find(table + "/" + std::string{game::name_of(trait)});
+            if (found == ends.end() || !found->second[0] || !found->second[1] || *found->second[0] > *found->second[1]) continue;
+            manifest.roster.limits.of(body, trait) = {*found->second[0], *found->second[1], true};
         }
     }
     return manifest;

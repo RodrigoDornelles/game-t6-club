@@ -9,7 +9,7 @@
 #include "game/moves.hpp"
 #include "ui/widgets.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 // One tab of the controls window: what it is about, its rows and the notes under them.
 struct ComboPage {
@@ -37,6 +37,9 @@ struct ComboBook {
     // (Re)writes every page, in the language that is active: the notes with numbers in them are built from translated sentences.
     void build();
 };
+
+// A move's name for a label: "angle left" becomes "Angle left".
+std::string titled(std::string_view name);
 
 // Key caps for a chord in the order it is played, the arrow first: "↓ › A › A", "↑ › A", "hold A".
 std::string keys_of(const game::Chord& chord);

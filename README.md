@@ -7,7 +7,7 @@ Libretro core in C++23 (no exceptions, no RTTI, libc++ linked statically in the 
 
 ```sh
 cmake --preset desktop && cmake --build --preset desktop
-retroarch -L build_desktop/lib/pingping_libretro.so assets/pingpong.txt
+retroarch -L build_desktop/lib/t6club_libretro.so assets/t6club.toml
 ```
 
 Cross build for the box (needs `vendor/zig`, downloaded on first configure):
@@ -19,32 +19,41 @@ cmake --preset libretro_armv7_neon_hf && cmake --build --preset libretro_armv7_n
 The core ends up in `<build dir>/lib/`. Everything else is read at runtime from the directory of the content file, `assets/`:
 
 ```
-assets/pingpong.txt    content file: who plays with which body and skin
-assets/shaders/        lit.vert, lit.frag (GLSL ES 1.00, compiled at context reset; the CASTER and RECEIVER variants are the projected shadows), blob.* (the soft decal of the Low shadows)
-assets/body.glb        the one body (Kenney character-large): subdivided, reshaped per player at load and skinned to a runtime skeleton
-assets/shaders/ui.*    the 2D pass (menus, score pill)
-assets/Fonts/          Manrope, three weights, rasterised at the target size
-assets/Credits.txt     legal notices: sections split by a blank line, the first line of each is its title
-assets/Skins/          PNG atlases, decoded to RGBA5551 at load (`skin_size(Quality)` caps the size: 256, 512 or 1024 keeps full resolution)
+assets/t6club.toml                content file: the options, who plays with which body and skin, and the ranges of Customize
+assets/3d/models/body.glb         the one body (Kenney character-large): subdivided, reshaped per player at load and skinned to a runtime skeleton
+assets/3d/shaders/                lit.*, blob.* (the soft decal of the Low shadows) and ui.* (the 2D pass): GLSL ES 1.00 compiled at context reset; the CASTER and RECEIVER variants of lit are the projected shadows
+assets/3d/skins/                  PNG atlases, decoded to RGBA5551 at load (`skin_size(Quality)` caps the size: 256, 512 or 1024 keeps full resolution)
+assets/2d/texts/fonts/             Manrope, three weights, rasterised at the target size
+assets/2d/texts/i18n/              en-US.pot (the template, English) and the .po of every other language
+assets/2d/texts/credits.txt        legal notices: sections split by a blank line, the first line of each is its title
 ```
+
+The paths live in `include/assets/layout.hpp`. All code is in the namespace `T6` (`T6::game`, `T6::ui`, `T6::app`...).
 
 ## Content file
 
-```
-home=masculine
-home.skin=skater-masculine
-away=feminine
-away.skin=skater-feminine
+`assets/t6club.toml` reads a small part of TOML (tables, `[[person]]` arrays, `key = value` on one line, `#` comments; a key without a value is skipped, so the file can be sketched). Without the file everyone is the authored mesh, every trait 0, and no slider has a range.
+
+```toml
+[core.options]
+t6club-player2=true            # false hides 1P vs 2P
+t6club-resolution="1280x720"
+# t6club-debug="title"         # opens straight on a screen
+
+[[person]]                     # the first plays at home, the second away
+name="May"
+gender="female"                # picks the body's skin; `skin` may change it
+skin="tank-feminine"
+body-siluete=1.0               # silhouette | bust | gluteos | legs | arms (a trait left out is 0)
+body-bust=0.35
+outfit.pants="skirt"           # skirt | shorts
+
+[limits.female]                # what Customize lets a slider reach: a trait needs both ends, else its slider is off and its value 0
+body-bust-min=0.1
+body-bust-max=1.5
 ```
 
 The mesh is subdivided once (Phong tessellation, so silhouettes round off) and further over the chest front (two to four more levels) and the seat (up to two) so a bust and seat can be round without densifying the whole body; each player is shaped from their own proportions at load, so tuning needs no rebuild. `home=` / `away=` pick a starting preset, then any trait overrides it for that player, in any line order:
-
-```
-away.silhouette=0.6
-away.bust=0.6
-away.skirt=on
-home.silhouette=-0.5
-```
 
 Traits are unitless offsets where 0 is the authored mesh, positive goes to the feminine side and negative to the masculine one; there is no separate "sex" value, it is just which way the traits point. `silhouette` > 0: shoulders closer together, a slimmer waist and wider hips that flow into the thighs (every step narrows less than the last, so a waist never vanishes); < 0: broad shoulders, a thicker waist, narrower hips. `arms` > 0: thinner arms with a higher armpit; < 0: heavier arms. `bust` > 0: a teardrop that turns into a pear as it grows, mostly projection first and then a wider, rounder footprint, without widening the ribcage; < 0: a pectoral, a wide flat plate. `glutes` > 0: a low, round seat that flows into the back of the thigh (in profile) with a shallow fold under the inner part of each cheek that outlines the two from behind; past about 0.7 the growth goes to the hips and upper thighs and tapers toward the calf (`thigh_bulk`); < 0: the whole leg fills out evenly from hip to ankle (`leg_fill`). `legs`: thigh girth, thinner below 0. The scale has no ceiling (a value past 1 only gets more exaggerated, a menu is meant to limit it). The chest gets one more subdivision level each time the base doubles in width (2 to 4, one more for a pectoral), the seat one to three as it stands out further. The `feminine` preset is silhouette 0.6, bust 0.5, glutes 0.5, legs 0.5, arms 0.6; `masculine` is all 0, the mesh as authored. There is no separate feminine model.
 
@@ -58,13 +67,13 @@ Shadows: *Off* draws none and leaves the characters unshaded. *Low* bakes ambien
 
 ## Flow and menus
 
-The core opens on the title of *The Tidy Tactical Table Tennis TV Club*: four white cards (Start, Customize, Options, Credits) over a quiet CPU vs CPU match that nobody can take over. Start offers 1P vs 2P, 1P vs CPU and CPU vs CPU, and a greyed Multiplayer (coming soon): focus skips it and a click on it only says it is not available yet. A mode opens the Match setup, where the match length (best of 3 or 5, kept in the settings) is chosen before Play; more rows will join it there. Customize has a tab per player (Player 2 is the CPU or the second player) and two sections, Body (feminine or masculine, three sliders: silhouette, bust and glutes) and Outfit (Bottom, skirt or shorts, for the feminine body; a shirt number from none to 99, not drawn yet; the clothes are coming), and a Rotate row, previewed live on the character; the choices last for the session. The feminine sliders run from +0.1 to +1.5 (step 0.05, hold to repeat; `Match::fit_to_menu` clamps a stored value into that band and Reset goes back to the preset); the masculine body is the authored mesh for now, so its sliders are greyed at 0. The character turns with the arrows held on Rotate, with L2 / R2 or the right stick (which also tilts) and with a drag beside the panel. The Controls window (Pause menu, during a match only) has four tabs, Remote, Touch, Joystick and Extra; the first three list every stroke in the same order and are written from `game/moves.hpp` and the controller: Remote (each chord as it is played, the arrow first: `↓ › A › A`), Touch (the pointer gestures of `game/gesture.hpp`) and Joystick (the plainest button for every stroke, found by pressing it through a `game::Controller`). Extra is what the joystick does besides strokes: the left stick is where you stand, the right stick the camera, L2 / R2 zoom, L1 jump, R1 the dirty stroke and START pause; menu keys are not listed. Options has three tabs: Graphics (shadows off, low, high; model and texture quality low, medium, high; bounce physics on or off: off skips the bust, glutes and skirt springs and leaves the soft joints without weight), Audio (music Classic or Rock and the master, music, effects and shoes volumes; the levels are kept, the sound itself is not in the game yet) and Language (the languages the game has, listed on the tab itself: choosing one applies it at once). They live in `settings::Settings`; the core saves them as `t6club-settings.txt` in the frontend's save directory and loads them at start: `App` takes the starting values in its constructor, `App::settings()` gives them and `App::settings_changed()` is true once after an edit, for the core to apply. Credits scrolls `assets/Credits.txt`. In a match the screen shows only a small score pill and a toast at game point and match point; START pauses (Resume, Camera, Look around, Controls, Options, Quit to title; left and right change the camera from any row) and the winner gets a Rematch / Menu card. In Customize and in the pause, Look around (its row or button, R3, the keyboard's C) fades the menu out and hands the camera over: arrows or a drag orbit, L1 / R1 zoom, and OK, Back or a click bring the menu back.
+The core opens on the title of *The Tidy Tactical Table Tennis TV Club*: four white cards (Start, Customize, Options, Credits) over a quiet CPU vs CPU match that nobody can take over. Start offers, in a 2x2 grid like the title, 1P vs CPU, CPU vs CPU, 1P vs 2P (which the content file may hide) and a greyed Multiplayer (coming soon): focus skips it and a click on it only says it is not available yet. A mode opens the Match setup, where two rows, each with its own round ‹ › buttons (tap them, or use the arrows), are chosen before Play and kept in the settings: the style (Realtime, where an early press waits for the ball, or Hardcore, for pads without anticipation, where a human who presses before the stroke could be played loses it: `Rally::set_strict`; Turn, where time slows while the stroke is chosen, is listed but Play only says it is not available yet) and the match length (best of 3, best of 5 or infinite); more rows will join them there. Customize has a tab per player (Player 2 is the CPU or the second player) and two sections, Body (feminine or masculine, three sliders: silhouette, bust and glutes) and Outfit (Bottom, skirt or shorts, for the feminine body; a shirt number from none to 99, not drawn yet; the clothes are coming), and a Rotate row, previewed live on the character; the choices last for the session. The feminine sliders run from +0.1 to +1.5 (step 0.05, hold to repeat; `Match::fit_to_menu` clamps a stored value into that band and Reset goes back to the preset); the masculine body is the authored mesh for now, so its sliders are greyed at 0. The character turns with the arrows held on Rotate, with L2 / R2 or the right stick (which also tilts) and with a drag beside the panel. The Controls window (Pause menu, during a match only) has four tabs, Remote, Touch, Joystick and Extra; the first three list every stroke in the same order and are written from `game/moves.hpp` and the controller: Remote (each chord as it is played, the arrow first: `↓ › A › A`), Touch (the pointer gestures of `game/gesture.hpp`) and Joystick (the plainest button for every stroke, found by pressing it through a `game::Controller`). Extra is what the joystick does besides strokes: the left stick is where you stand, the right stick the camera, L2 / R2 zoom, L1 jump, R1 the dirty stroke and START pause; menu keys are not listed. Options has three tabs: Graphics (shadows off, low, high; model and texture quality low, medium, high; stroke names on or off (the name of each stroke rises over the player where the ball was hit); bounce physics on or off: off skips the bust, glutes and skirt springs and leaves the soft joints without weight), Audio (music Classic or Rock and the master, music, effects and shoes volumes; the levels are kept, the sound itself is not in the game yet) and Language (the languages the game has, listed on the tab itself: choosing one applies it at once). They live in `settings::Settings`; the core saves them as `t6club-settings.txt` in the frontend's save directory and loads them at start: `App` takes the starting values in its constructor, `App::settings()` gives them and `App::settings_changed()` is true once after an edit, for the core to apply. Credits scrolls `assets/Credits.txt`. In a match the screen shows only a small score pill and a toast at game point and match point; START pauses (Resume, Camera, Look around, Controls, Options, Quit to title; left and right change the camera from any row) and the winner gets a Rematch / Menu card. In Customize and in the pause, Look around (its row or button, R3, the keyboard's C) fades the menu out and hands the camera over: arrows or a drag orbit, L1 / R1 zoom, and OK, Back or a click bring the menu back.
 
 The menus read the pads of both ports: the arrows (or left stick) move, A, B or START confirm (Enter on a keyboard), X, Y, SELECT or Backspace go back (every sub-screen also has a visible Back button, for a pointer or a finger), L1 / R1 switch tabs, R3 or C looks around, and the mouse wheel scrolls the credits. START also pauses and resumes a match, but in any other menu it only confirms. A mouse or a finger works too: hovering moves the focus (only when the pointer really moves), a click is OK, a drag sets a slider, holding the ‹ › buttons of Rotate turns the character, a click on a tab does what it says, the key hints at the foot are only labels and the Back button is the one thing there to press, and a small ring shows where the pointer is. The layout follows the picture: a landscape design box of 1280x720 virtual pixels, a portrait one of 720x1280 and a square one of 960x960, stretched along the spare axis so nothing is letterboxed; in portrait the cards stack in two columns, Customize becomes a bottom sheet and the hints sit at the foot, all within 5% safe margins.
 
 Menus are driven by either pad: arrows or left stick move, A or START confirms, B or Backspace goes back, L1 / R1 switch tabs (and the camera in the pause menu). Escape stays with RetroArch. While a menu is up the pads drive only the menu; in a match they drive the game (Home on port 0, Away on port 1 in 1P vs 2P).
 
-Keys of `pingpong.txt` that are not about a player start with `t6club-` (an unknown one logs a warning). Two help while developing: `t6club-debug=<screen>` opens straight on `title`, `localmatch`, `customize`, `combos`, `options`, `credits`, `pause` or `finished` (the last two start a quick CPU match first; an unknown name logs a warning and opens the title), and `t6club-player2=disabled` hides 1P vs 2P from Local Match for a box with a single pad. The third is `t6club-resolution=WxH` (each side 320 to 1920: `1280x720` is the default, `1920x1080`, `720x1280` for a portrait screen, `800x800`); it wins over the core option below, and an invalid value stops the load with an error.
+The keys of `[core.options]` start with `t6club-` (an unknown one logs a warning). Two help while developing: `t6club-debug=<screen>` opens straight on `title`, `localmatch`, `customize`, `combos`, `options`, `credits`, `pause` or `finished` (the last two start a quick CPU match first; an unknown name logs a warning and opens the title), and `t6club-player2=false` hides 1P vs 2P from Local Match for a box with a single pad. The third is `t6club-resolution=WxH` (each side 320 to 1920: `1280x720` is the default, `1920x1080`, `720x1280` for a portrait screen, `800x800`); it wins over the core option below, and an invalid value stops the load with an error.
 
 ## Controls
 
@@ -73,7 +82,7 @@ Who plays is a `game::Lineup`: `one_vs_two()` (Home on pad port 0, Away on pad p
 Tuning scene (a CPU vs CPU match from Local Match only, since these use the pad buttons a human plays with): the D-pad / left stick orbit and tilt, B cycles the away skin, the keyboard key H the home skin, SELECT puts the visitor's skirt on or off, L3 / R3 (or the keyboard keys C / V) lower / raise the aggression of the player being tuned by 0.1 and pin it there. Live body tuning: X switches the player, Y the trait, L1 / R1 lower / raise it by 0.05. For everyday body editing use Customize in the main menu.
 
 In that tuning scene the keyboard keys `1` / `2` also frame the home / away player, with `Q` / `W` (silhouette), `A` / `S` (bust), `Z` / `X` (glutes) and `,` / `.` (arms) moving a trait by 0.05 a step; the menu's Customize screen is the same thing with a panel. (`E` is avoided: RetroArch uses it for slow motion.)
-Core option `pingping_resolution`: 1280x720 (default), 1920x1080, 960x540, 640x360, 720x1280, 1080x1920, 800x800 (the content file's `t6club-resolution` overrides it; the advertised maximum is 1920x1920 so a portrait picture fits).
+Core option `t6club_resolution`: 1280x720 (default), 1920x1080, 960x540, 640x360, 720x1280, 1080x1920, 800x800 (the content file's `t6club-resolution` overrides it; the advertised maximum is 1920x1920 so a portrait picture fits).
 
 ## Mouse and touch
 

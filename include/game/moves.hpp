@@ -6,7 +6,7 @@
 
 #include "game/shot.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Left and right are the player's own, as seen from behind them; up is toward the net, down toward themselves.
 enum class Dir : std::uint8_t { None, Up, Down, Left, Right };

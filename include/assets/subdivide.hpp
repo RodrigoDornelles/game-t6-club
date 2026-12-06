@@ -6,7 +6,7 @@
 #include "assets/mesh_geometry.hpp"
 #include "base/result.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 struct Box {
     Vec min;

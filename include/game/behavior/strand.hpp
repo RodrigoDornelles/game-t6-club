@@ -6,7 +6,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // A hanging strand (ponytail, long hair, a scarf) simulated with Verlet integration. It is meant to be fed the head's pose
 // every frame and to hand back, for each segment, the direction it points in, which is what a skinned hair bone wants:

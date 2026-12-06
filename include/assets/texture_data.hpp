@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 // Packed as GL_UNSIGNED_SHORT_5_5_5_1: rrrrrgggggbbbbba.
 struct TextureData {

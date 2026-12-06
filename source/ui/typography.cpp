@@ -9,7 +9,7 @@
 #define STBTT_STATIC
 #include <stb_truetype.h>
 
-namespace pingping::ui {
+namespace T6::ui {
 
 namespace {
 

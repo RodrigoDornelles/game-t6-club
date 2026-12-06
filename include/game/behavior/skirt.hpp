@@ -6,7 +6,7 @@
 #include "game/behavior/damped.hpp"
 #include "game/scene.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Everything the skirt needs to know about the body this frame. Lengths of the points are in the character's units (one tall), the
 // shift is in meters.

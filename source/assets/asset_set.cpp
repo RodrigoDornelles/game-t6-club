@@ -2,6 +2,7 @@
 
 #include "assets/body_shape.hpp"
 #include "assets/files.hpp"
+#include "assets/layout.hpp"
 #include "assets/glb_import.hpp"
 #include "assets/occlusion.hpp"
 #include "assets/procedural.hpp"
@@ -13,7 +14,7 @@
 #include <cmath>
 #include <utility>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
 
@@ -101,7 +102,7 @@ base::Result<void> set_texture_quality(AssetSet& set, settings::Quality quality)
     if (set.textures == quality && !set.skins[0].pixels.empty()) return {};
     std::array<TextureData, game::kSkins.size()> decoded;
     for (game::Skin skin : game::kSkins) {
-        auto texture = import_skin_png(join_path(set.directory, "Skins/" + std::string{game::name_of(skin)} + ".png"), skin_size(quality));
+        auto texture = import_skin_png(join_path(join_path(set.directory, kSkinsDirectory), std::string{game::name_of(skin)} + ".png"), skin_size(quality));
         if (!texture) return std::unexpected{std::move(texture.error())};
         decoded[game::index_of(skin)] = std::move(*texture);
     }
@@ -148,7 +149,7 @@ base::Result<AssetSet> load_assets(const std::string& directory, const Manifest&
     set[game::ModelId::Ball] = build_ball();
     set[game::ModelId::Paddle] = build_paddle();
 
-    auto rig = import_character_glb(join_path(directory, kBaseRig));
+    auto rig = import_character_glb(join_path(join_path(directory, kModelsDirectory), kBaseRig));
     if (!rig) return std::unexpected{std::move(rig.error())};
     set.skeleton = std::move(rig->skeleton);
     auto dense = subdivide(rig->mesh, kSubdivisionRoundness);
@@ -175,9 +176,9 @@ base::Result<AssetSet> load_assets(const std::string& directory, const Manifest&
     if (auto textures = set_texture_quality(set, quality.textures); !textures) return std::unexpected{std::move(textures.error())};
 
     for (auto [target, name] : {std::pair{&set.lit, "lit"}, std::pair{&set.blob, "blob"}}) {
-        auto vertex = read_file(join_path(directory, std::string{"shaders/"} + name + ".vert"));
+        auto vertex = read_file(join_path(join_path(directory, kShadersDirectory), std::string{name} + ".vert"));
         if (!vertex) return std::unexpected{std::move(vertex.error())};
-        auto fragment = read_file(join_path(directory, std::string{"shaders/"} + name + ".frag"));
+        auto fragment = read_file(join_path(join_path(directory, kShadersDirectory), std::string{name} + ".frag"));
         if (!fragment) return std::unexpected{std::move(fragment.error())};
         *target = {std::move(*vertex), std::move(*fragment)};
     }

@@ -6,14 +6,18 @@
 #include <string>
 #include <string_view>
 
-namespace pingping::settings {
+namespace T6::settings {
 
 // Off draws nothing. Low bakes ambient occlusion into the characters and puts one soft blob under each foot and the ball; High keeps the
 // occlusion and replaces the blobs with shadows projected onto the floor and the table.
 enum class Shadows : std::uint8_t { Off, Low, High };
 enum class Quality : std::uint8_t { Low, Medium, High };
 enum class Bounce : std::uint8_t { Off, On };
-enum class BestOf : std::uint8_t { Three, Five };
+// Whether the name of a stroke rises over the player each time one is played.
+// How a match is played: Realtime is the game as it is; Turn (to come) slows time and lets the player choose each stroke.
+enum class MatchStyle : std::uint8_t { Realtime, Turn, Hardcore };
+enum class StrokeNames : std::uint8_t { Off, On };
+enum class BestOf : std::uint8_t { Three, Five, Infinite };
 enum class Music : std::uint8_t { Classic, Rock };
 // The four volume sliders of the Audio tab (the sound itself is not in the game yet).
 enum class Channel : std::uint8_t { Master, Music, Effects, Shoes };
@@ -26,6 +30,8 @@ struct Settings {
     Quality textures = Quality::High;
     // Soft tissue and skirt physics. Off skips the springs and leaves the soft joints without weight, so the characters are rigid but cheaper.
     Bounce bounce = Bounce::On;
+    StrokeNames stroke_names = StrokeNames::Off;
+    MatchStyle match_style = MatchStyle::Realtime;
     BestOf best_of = BestOf::Three;
     // The code of a language in assets/i18n (en-US, pt-BR); one the game does not have falls back to English.
     std::string language = "en-US";
@@ -33,7 +39,8 @@ struct Settings {
     // 0 to kMaxVolume, indexed by Channel.
     std::array<std::uint8_t, kChannelCount> volume{100, 100, 100, 100};
 
-    constexpr unsigned games() const { return best_of == BestOf::Five ? 5u : 3u; }
+    // The best-of the score is made with: 3, 5, or 0 for a match that never ends.
+    constexpr unsigned games() const { return best_of == BestOf::Five ? 5u : best_of == BestOf::Infinite ? 0u : 3u; }
 
     bool operator==(const Settings&) const = default;
 };
@@ -62,9 +69,21 @@ struct Table<Bounce> {
 };
 
 template <>
+struct Table<MatchStyle> {
+    static constexpr std::array<MatchStyle, 3> values{MatchStyle::Realtime, MatchStyle::Turn, MatchStyle::Hardcore};
+    static constexpr std::array<std::string_view, 3> names{"realtime", "turn", "hardcore"};
+};
+
+template <>
+struct Table<StrokeNames> {
+    static constexpr std::array<StrokeNames, 2> values{StrokeNames::Off, StrokeNames::On};
+    static constexpr std::array<std::string_view, 2> names{"off", "on"};
+};
+
+template <>
 struct Table<BestOf> {
-    static constexpr std::array<BestOf, 2> values{BestOf::Three, BestOf::Five};
-    static constexpr std::array<std::string_view, 2> names{"3", "5"};
+    static constexpr std::array<BestOf, 3> values{BestOf::Three, BestOf::Five, BestOf::Infinite};
+    static constexpr std::array<std::string_view, 3> names{"3", "5", "infinite"};
 };
 
 template <>

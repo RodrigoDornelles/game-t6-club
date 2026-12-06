@@ -3,7 +3,7 @@
 #include "game/shot.hpp"
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // For a right-handed player: the forehand is played on the right of the body with the palm side forward,
 // the backhand on the left with the back of the hand forward (the paddle turns over, the black rubber hits).

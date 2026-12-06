@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -8,9 +9,9 @@
 #include "game/match.hpp"
 #include "base/result.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
-// Every key of the content file that is not about a player starts with this.
+// Every key of [core.options] in the content file starts with this.
 inline constexpr std::string_view kKeyPrefix = "t6club-";
 
 // The size of the picture, in pixels; each side is within kMinSide..kMaxSide.
@@ -24,6 +25,8 @@ struct Resolution {
 
 struct Manifest {
     game::Roster roster;
+    // The names of the two people, as written in the content file; nothing shows them yet.
+    std::array<std::string, 2> names;
     // Opens straight on a screen while developing; empty plays the normal flow. What it accepts belongs to whoever draws the screens.
     std::string debug;
     // A second human may sit down for 1P vs 2P; "disabled" hides that option from the menu.

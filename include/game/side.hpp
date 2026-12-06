@@ -5,7 +5,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 enum class Side : std::uint8_t { Home, Away };
 

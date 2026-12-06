@@ -7,7 +7,7 @@
 #include "ui/theme.hpp"
 #include "base/result.hpp"
 
-namespace pingping::render {
+namespace T6::render {
 
 struct UiAssets {
     assets::ShaderSources shaders;

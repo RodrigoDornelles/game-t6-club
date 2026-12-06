@@ -5,7 +5,7 @@
 
 #include "game/side.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // How a player moves when nothing forces them: a dance-like idle made of a few phase-locked sines. Shoulders and hips turn against each
 // other (right shoulder forward, right hip back), the shoulders rise and fall while the hips slide to the same side, and the knees

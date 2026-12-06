@@ -6,7 +6,7 @@
 #include "base/result.hpp"
 #include "game/skeleton.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 struct CharacterRig {
     MeshData mesh;

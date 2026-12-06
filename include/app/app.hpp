@@ -20,7 +20,7 @@
 #include "ui/draw_list.hpp"
 #include "ui/navigator.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Options, Language, Setup, Credits, Match, Pause, Finished };
 inline constexpr std::size_t kScreenCount = 11;
@@ -106,7 +106,17 @@ struct CreditsState {
     float total = 0.0f;
 };
 
+// A stroke name rising from where the ball was hit; `age` counts up and the label is gone at kStrokeLabelLife.
+struct StrokeLabel {
+    std::string text;
+    base::Vec3 origin;
+    float age = 1000.0f;
+};
+
 struct MatchState {
+    std::array<StrokeLabel, 4> labels;
+    std::size_t next_label = 0;
+    unsigned seen_moves = 0;
     // Seconds since the match was won; the result screen comes after a beat so the last point can be seen.
     float won_for = 0.0f;
     // 0 nothing at stake, 1 game point, 2 match point; a toast shows when it rises.

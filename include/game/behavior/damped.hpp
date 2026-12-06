@@ -5,7 +5,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Critically damped spring, solved exactly so any frame time is stable: the value eases toward the target with no overshoot and its
 // velocity is continuous, so whatever feeds it can jump without the motion showing a step. omega is the stiffness in 1/s (the value

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 struct Vertex {
     std::array<float, 3> position;

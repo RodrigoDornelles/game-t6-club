@@ -10,7 +10,7 @@
 
 #include "assets/mesh_geometry.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
 

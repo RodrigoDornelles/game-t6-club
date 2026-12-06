@@ -5,7 +5,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Effort piles up with strokes and running and drains slowly in play, quickly once the point is over.
 // It drives how fast and how deep the player breathes, which is what makes a hard point visible afterwards.

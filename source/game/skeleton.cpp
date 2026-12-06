@@ -1,6 +1,6 @@
 #include "game/skeleton.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 void Skeleton::finalize() {
     bind_position.assign(joints.size(), {});

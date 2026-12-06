@@ -10,7 +10,7 @@
 #include "ui/theme.hpp"
 #include "base/result.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 enum class Align : std::uint8_t { Left, Center, Right };
 

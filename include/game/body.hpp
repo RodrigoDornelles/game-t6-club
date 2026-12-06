@@ -5,7 +5,7 @@
 #include <optional>
 #include <string_view>
 
-namespace pingping::game {
+namespace T6::game {
 
 enum class Body : std::uint8_t { Masculine, Feminine };
 

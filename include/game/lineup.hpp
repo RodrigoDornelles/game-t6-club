@@ -4,7 +4,7 @@
 
 #include "game/side.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 enum class Participant : std::uint8_t { Human, Cpu };
 

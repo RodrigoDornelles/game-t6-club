@@ -6,7 +6,7 @@
 
 #include "ui/geometry.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 // The three static Manrope weights in assets/Fonts, in this order.
 enum class Face : std::uint8_t { Light, Medium, SemiBold };

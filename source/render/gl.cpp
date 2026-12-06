@@ -4,7 +4,7 @@
 
 #include <initializer_list>
 
-namespace pingping::render::gl {
+namespace T6::render::gl {
 
 namespace {
 

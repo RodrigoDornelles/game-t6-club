@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace pingping::render {
+namespace T6::render {
 
 namespace {
 

@@ -7,7 +7,7 @@
 #include "app/screens.hpp"
 #include "assets/files.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 
@@ -221,6 +221,7 @@ void pop(App& app) {
 
 void show_backdrop(App& app) {
     app.game.fitting_room(std::nullopt);
+    app.game.set_strict(false);
     app.game.restart(game::Lineup::cpu_vs_cpu(), app.settings().games(), app.frames + 1);
     app.game.set_camera(game::CameraStyle::Broadcast);
     app.backdrop = true;
@@ -229,6 +230,7 @@ void show_backdrop(App& app) {
 void start_match(App& app, game::Lineup lineup) {
     app.session.lineup = lineup;
     app.game.fitting_room(std::nullopt);
+    app.game.set_strict(app.settings().match_style == settings::MatchStyle::Hardcore);
     app.game.restart(lineup, app.settings().games(), app.frames + 1);
     app.game.set_camera(app.session.camera);
     app.backdrop = false;

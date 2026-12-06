@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <memory>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 base::Result<std::string> read_file(const std::string& path) {
     std::unique_ptr<std::FILE, int (*)(std::FILE*)> file{std::fopen(path.c_str(), "rb"), &std::fclose};

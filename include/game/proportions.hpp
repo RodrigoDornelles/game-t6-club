@@ -9,7 +9,7 @@
 
 #include "game/body.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // Every trait is an offset from the authored mesh: 0 is exactly the mesh, positive grows the feminine side of it and negative the masculine
 // one. The bust becomes a pectoral, the glutes the whole leg, the silhouette a broad-shouldered frame and the arms a heavier build; legs go thinner below 0

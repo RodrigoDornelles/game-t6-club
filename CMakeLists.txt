@@ -4,7 +4,7 @@ if(DEFINED TARGET)
     set(CMAKE_TOOLCHAIN_FILE "${CMAKE_SOURCE_DIR}/cmake/zig-toolchain.cmake" CACHE STRING "zig cross compiler")
 endif()
 
-project(pingping_libretro LANGUAGES CXX)
+project(t6club_libretro LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,13 +14,13 @@ option(DEBUG "keep symbols and skip size optimizations" OFF)
 
 include(cmake/vendor.cmake)
 
-file(GLOB_RECURSE PINGPING_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/source/*.cpp")
-add_library(${PROJECT_NAME} SHARED ${PINGPING_SOURCES} ${MESHOPT_SOURCES})
+file(GLOB_RECURSE T6CLUB_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/source/*.cpp")
+add_library(${PROJECT_NAME} SHARED ${T6CLUB_SOURCES} ${MESHOPT_SOURCES})
 set_source_files_properties(${MESHOPT_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "pingping_libretro"
+    OUTPUT_NAME "t6club_libretro"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
 )
 

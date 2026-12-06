@@ -261,9 +261,6 @@ msgstr "Em breve"
 msgid "The Tidy Tactical\nTable Tennis TV Club"
 msgstr ""
 
-msgid "Spin, placement and a little patience."
-msgstr "Efeito, colocação e um pouco de paciência."
-
 msgid "Choose who plays."
 msgstr "Escolha quem joga."
 
@@ -465,3 +462,50 @@ msgstr "Onde você fica"
 msgid "What the sticks and the other buttons do."
 msgstr "O que os analógicos e os outros botões fazem."
 
+msgid "Every NPC has a personality"
+msgstr "Cada NPC tem uma personalidade"
+
+msgid "Infinite"
+msgstr "Infinita"
+
+msgid "Until you quit"
+msgstr "Até você sair"
+
+msgid "Stroke names"
+msgstr "Nomes dos golpes"
+
+msgid "The stroke rises over the player."
+msgstr "O golpe sobe sobre o jogador."
+
+msgid "MATCH STYLE"
+msgstr "ESTILO DA PARTIDA"
+
+msgid "Realtime"
+msgstr "Tempo real"
+
+msgid "Turn"
+msgstr "Turnos"
+
+msgid "Play it live"
+msgstr "Jogue ao vivo"
+
+msgid "Turn mode is not available yet"
+msgstr "O modo por turnos ainda não está disponível"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "Length"
+msgstr "Duração"
+
+msgid "Hardcore"
+msgstr "Hardcore"
+
+msgid "Press ahead and the stroke waits for the ball"
+msgstr "Aperte antes e a jogada espera a bola"
+
+msgid "No pressing ahead: time every stroke"
+msgstr "Sem apertar antes: acerte o tempo de cada jogada"
+
+msgid "Time slows while you choose each stroke"
+msgstr "Tempo desacelera enquanto você escolhe cada jogada"

@@ -3,8 +3,9 @@
 #include <array>
 
 #include "assets/files.hpp"
+#include "assets/layout.hpp"
 
-namespace pingping::i18n {
+namespace T6::i18n {
 
 namespace {
 
@@ -15,7 +16,6 @@ struct LanguageFile {
 
 // A language is added here and by its file in assets/i18n. The .pot is the template and the English language at once.
 constexpr std::array<LanguageFile, 2> kFiles{{{"en-US", "en-US.pot"}, {"pt-BR", "pt-BR.po"}}};
-constexpr std::string_view kDirectory = "i18n";
 constexpr std::string_view kNameHeader = "Language-Name";
 
 }
@@ -26,7 +26,7 @@ void Languages::load(const std::string& directory) {
     use(nullptr);
     languages_.clear();
     current_.clear();
-    const std::string base = assets::join_path(directory, kDirectory);
+    const std::string base = assets::join_path(directory, assets::kLanguagesDirectory);
     for (const LanguageFile& file : kFiles) {
         auto text = assets::read_file(assets::join_path(base, file.file));
         if (!text) continue;

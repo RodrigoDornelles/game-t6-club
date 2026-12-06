@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-namespace pingping::app {
+namespace T6::app {
 
 struct CreditSection {
     std::string_view title;

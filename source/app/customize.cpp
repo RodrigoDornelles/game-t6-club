@@ -7,7 +7,7 @@
 #include "app/layout.hpp"
 #include "app/screens.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 
@@ -27,18 +27,22 @@ struct Slide {
 // Indexed by Item - kSilhouette, in the order of game::kMenuTraits.
 constexpr std::array<Slide, 3> kSlides{{{"Silhouette", game::Trait::Silhouette}, {"Bust", game::Trait::Bust}, {"Glutes", game::Trait::Glutes}}};
 
-// The masculine body is the authored mesh for now: its sliders stay at 0, greyed, and focus skips them (and the skirt) like the pointer.
+game::Body body_of(bool feminine) { return feminine ? game::Body::Feminine : game::Body::Masculine; }
+
+// A slider whose trait has no declared range for the body (the content file's [limits]) stays at 0, greyed, and focus skips it like the
+// pointer does; so does the skirt row for the masculine body.
 // The clothes are not made yet: that row is always greyed.
 // Outfit: the bottom is a choice for the feminine body only (the masculine one wears shorts); the number is for both.
-ui::ItemMask items_of(int section, bool feminine) {
+ui::ItemMask items_of(int section, bool feminine, const game::Limits& limits) {
     ui::ItemMask mask = ui::without(ui::kEveryItem, kClothes);
     if (section == kBodySection) {
         mask = ui::without(ui::without(mask, kSkirt), kNumber);
     } else {
         for (int item : {kBody, kSilhouette, kBust, kGlutes}) mask = ui::without(mask, item);
     }
-    if (!feminine) {
-        for (int item : {kSilhouette, kBust, kGlutes, kSkirt}) mask = ui::without(mask, item);
+    if (!feminine) mask = ui::without(mask, kSkirt);
+    for (int s = 0; s < static_cast<int>(kSlides.size()); ++s) {
+        if (!limits.of(body_of(feminine), kSlides[static_cast<std::size_t>(s)].trait).declared) mask = ui::without(mask, kSilhouette + s);
     }
     return mask;
 }
@@ -60,8 +64,6 @@ constexpr std::array<ui::Hint, 7> kHints{{kMoveHint, {"←→", "Adjust"}, {"L1 
 
 game::Side side_of(int player) { return game::kSides[static_cast<std::size_t>(player)]; }
 
-game::Body body_of(bool feminine) { return feminine ? game::Body::Feminine : game::Body::Masculine; }
-
 int toggled(int player, int step) { return (player + step + 2) % 2; }
 
 float quantized(float value) { return std::round(value / kStep) * kStep; }
@@ -78,7 +80,9 @@ void set_body(App& app, int player, bool feminine) {
     match.fit_to_menu(side_of(player), body_of(feminine));
 }
 
-void set_trait(App& app, game::Side side, game::Trait trait, float value) { app.game.match().set_trait_in_band(side, trait, quantized(value)); }
+void set_trait(App& app, game::Side side, bool feminine, game::Trait trait, float value) {
+    app.game.match().set_trait_in_band(side, body_of(feminine), trait, quantized(value));
+}
 
 // Everything the panel holds, top to bottom (the skirt row included); the same in the side panel and in the bottom sheet.
 float panel_height(const ui::Theme& theme) {
@@ -135,9 +139,9 @@ std::string_view number_text(std::array<char, 8>& buffer, int number) {
     return {buffer.data(), static_cast<std::size_t>(std::max(0, std::min(written, static_cast<int>(buffer.size()) - 1)))};
 }
 
-ui::Slider slider_for(const game::Appearance& look, const Slide& slide, bool feminine) {
-    if (!feminine) return {slide.label, 0.0f, 0.0f, game::kFeminineMenuHigh, 2, false, true};
-    return {slide.label, game::value_of(look.shape, slide.trait), game::kFeminineMenuLow, game::kFeminineMenuHigh, 2, true};
+ui::Slider slider_for(const game::Appearance& look, const Slide& slide, const game::Range& range) {
+    if (!range.declared) return {slide.label, 0.0f, 0.0f, 1.0f, 2, false, true};
+    return {slide.label, game::value_of(look.shape, slide.trait), range.low, range.high, 2, true};
 }
 
 }
@@ -168,7 +172,7 @@ void run_customize(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const bool feminine = state.feminine[static_cast<std::size_t>(player)];
     const std::array<Rect, kItemCount> items = layout(theme, panel, state.section);
     if (in.pointer.pressed) app.orbiting = !panel.contains(in.pointer.at);
-    const ui::ItemMask enabled = items_of(state.section, feminine);
+    const ui::ItemMask enabled = items_of(state.section, feminine, app.game.match().limits());
     const game::Appearance& before = app.game.appearance(side);
     const ui::Tabs tabs{kPlayers, ui::smooth(state.shown_player)};
 
@@ -206,12 +210,13 @@ void run_customize(App& app, const ui::NavInput& in, ui::DrawList& list) {
         app.game.match().set_number(side, next > game::kMaxNumber ? game::kNoNumber : next < game::kNoNumber ? game::kMaxNumber : next);
     }
     if (chosen == kReset) set_body(app, player, feminine);
-    for (int s = 0; s < static_cast<int>(kSlides.size()) && feminine; ++s) {
+    for (int s = 0; s < static_cast<int>(kSlides.size()); ++s) {
         const int id = kSilhouette + s;
         const game::Trait trait = kSlides[static_cast<std::size_t>(s)].trait;
-        if (focus == id && step != 0) set_trait(app, side, trait, game::value_of(before.shape, trait) + kStep * static_cast<float>(step));
+        if (!ui::enabled(enabled, id)) continue;
+        if (focus == id && step != 0) set_trait(app, side, feminine, trait, game::value_of(before.shape, trait) + kStep * static_cast<float>(step));
         if (grabbed == id && in.pointer.down) {
-            set_trait(app, side, trait, ui::value_at(list, slider_for(before, kSlides[static_cast<std::size_t>(s)], true), items[static_cast<std::size_t>(id)], in.pointer.at.x));
+            set_trait(app, side, feminine, trait, ui::value_at(list, slider_for(before, kSlides[static_cast<std::size_t>(s)], app.game.match().limits().of(body_of(feminine), trait)), items[static_cast<std::size_t>(id)], in.pointer.at.x));
         }
     }
 
@@ -237,7 +242,7 @@ void run_customize(App& app, const ui::NavInput& in, ui::DrawList& list) {
         ui::draw(list, ui::Toggle{"Body", state.shown_feminine[shown], "Feminine", "Masculine"}, shown_items[kBody], app.focus.emphasis(kBody));
         for (int s = 0; s < static_cast<int>(kSlides.size()); ++s) {
             const int id = kSilhouette + s;
-            ui::draw(list, slider_for(look, kSlides[static_cast<std::size_t>(s)], shown_feminine), shown_items[static_cast<std::size_t>(id)], app.focus.emphasis(id));
+            ui::draw(list, slider_for(look, kSlides[static_cast<std::size_t>(s)], app.game.match().limits().of(body_of(shown_feminine), kSlides[static_cast<std::size_t>(s)].trait)), shown_items[static_cast<std::size_t>(id)], app.focus.emphasis(id));
         }
     } else {
         if (shown_feminine) ui::draw(list, ui::Toggle{"Bottom", state.shown_skirt[shown], "Skirt", "Shorts"}, shown_items[kSkirt], app.focus.emphasis(kSkirt));

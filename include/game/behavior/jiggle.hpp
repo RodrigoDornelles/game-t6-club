@@ -5,7 +5,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 struct SpringParams {
     float frequency = 4.0f;

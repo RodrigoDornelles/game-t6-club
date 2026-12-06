@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 PositionKey position_key(const Vec& p) {
     return {static_cast<int>(std::lround(p[0] * 10000.0f)), static_cast<int>(std::lround(p[1] * 10000.0f)), static_cast<int>(std::lround(p[2] * 10000.0f))};

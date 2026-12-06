@@ -9,7 +9,7 @@
 #include "ui/theme.hpp"
 #include "ui/typography.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 // A GL texture name for DrawList::image. kAtlasTexture is the typography atlas the renderer owns.
 using TextureId = std::uint32_t;

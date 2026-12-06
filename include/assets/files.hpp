@@ -5,7 +5,7 @@
 
 #include "base/result.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 base::Result<std::string> read_file(const std::string& path);
 

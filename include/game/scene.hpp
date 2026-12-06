@@ -10,7 +10,7 @@
 #include "game/skin.hpp"
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 enum class ModelId : std::uint8_t { Floor, Table, CharacterHome, CharacterAway, Ball, Paddle, SkirtHome, SkirtAway };
 

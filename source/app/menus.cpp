@@ -10,7 +10,7 @@
 #include "app/screens.hpp"
 #include "i18n/catalog.hpp"
 
-namespace pingping::app {
+namespace T6::app {
 
 namespace {
 
@@ -39,22 +39,19 @@ struct ModeCard {
     bool needs_player2;
 };
 
-// Multiplayer is shown last and greyed so the club looks like what it will be, but nothing starts it yet.
+// Multiplayer is shown last and greyed so the club looks like what it will be, but nothing starts it yet. 1P vs 2P may be switched off by
+// the content file, so it does not come first.
 constexpr std::array<ModeCard, 4> kModeCards{{
-    {{"1P vs 2P", "Two players, one screen", "01"}, game::Lineup::one_vs_two(), true},
-    {{"1P vs CPU", "You against the club", "02"}, game::Lineup::one_vs_cpu(), false},
-    {{"CPU vs CPU", "Sit back and watch", "03"}, game::Lineup::cpu_vs_cpu(), false},
+    {{"1P vs CPU", "You against the club", "01"}, game::Lineup::one_vs_cpu(), false},
+    {{"CPU vs CPU", "Every NPC has a personality", "02"}, game::Lineup::cpu_vs_cpu(), false},
+    {{"1P vs 2P", "Two players, one screen", "03"}, game::Lineup::one_vs_two(), true},
     {{"Multiplayer", "Coming soon", "04", true}, game::Lineup::cpu_vs_cpu(), false},
 }};
-
 
 constexpr float kTitleGridWidth = 520.0f;
 constexpr float kTitleGridHeight = 360.0f;
 constexpr float kTallColumn = 760.0f;
 constexpr float kHintRoom = 56.0f;
-constexpr float kModeRowHeight = 210.0f;
-constexpr float kModeStackHeight = 132.0f;
-constexpr float kNarrow = 800.0f;
 
 constexpr std::array<ui::Hint, 3> kMenuHints{kMoveHint, kSelectHint, kBackHint};
 constexpr std::array<ui::Hint, 2> kTitleHints{kMoveHint, kSelectHint};
@@ -83,16 +80,10 @@ void enter_title(App& app) {
     if (!app.backdrop) show_backdrop(app);
 }
 
-// Landscape: the title and a 3x2 grid on the left, the match on the right. Taller screens: the title on top and a 2x3 grid at the foot,
-// within thumb's reach on a phone.
-void run_title(App& app, const ui::NavInput& in, ui::DrawList& list) {
+// The 2x2 grid of cards the title and the Start screen share: on the left in landscape, at the foot of a taller screen.
+std::array<Rect, kTitleItems> card_grid(const ui::DrawList& list, const Rect& column, float block, bool wide) {
     const ui::Theme& theme = list.theme();
     const Rect safe = list.safe_area();
-    const bool wide = landscape(list);
-    const Rect column = wide ? safe.left_slice(kTitleGridWidth) : content_column(list, kTallColumn);
-    list.scrim(theme.veil.faded(0.7f));
-    const float block = title_block(list, column, "The Tidy Tactical\nTable Tennis TV Club", "Spin, placement and a little patience.");
-
     constexpr int columns = 2;
     constexpr int rows = kTitleItems / columns;
     const float bottom = safe.bottom() - kHintRoom;
@@ -101,6 +92,19 @@ void run_title(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const Rect grid{column.x, bottom - height, column.w, height};
     std::array<Rect, kTitleItems> items;
     for (int i = 0; i < kTitleItems; ++i) items[static_cast<std::size_t>(i)] = grid.row(i / columns, rows, theme.gap).column(i % columns, columns, theme.gap);
+    return items;
+}
+
+// Landscape: the title and a 2x2 grid on the left, the match on the right. Taller screens: the title on top and the grid at the foot,
+// within thumb's reach on a phone.
+void run_title(App& app, const ui::NavInput& in, ui::DrawList& list) {
+    const ui::Theme& theme = list.theme();
+    const Rect safe = list.safe_area();
+    const bool wide = landscape(list);
+    const Rect column = wide ? safe.left_slice(kTitleGridWidth) : content_column(list, kTallColumn);
+    list.scrim(theme.veil.faded(0.7f));
+    const float block = title_block(list, column, "The Tidy Tactical\nTable Tennis TV Club", {});
+    const std::array<Rect, kTitleItems> items = card_grid(list, column, block, wide);
 
     const int chosen = navigate(app, items, in.move, in);
     if (chosen >= 0) {
@@ -115,8 +119,8 @@ void run_title(App& app, const ui::NavInput& in, ui::DrawList& list) {
 void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const ui::Theme& theme = list.theme();
     const Rect safe = list.safe_area();
-    const bool stacked = safe.w < kNarrow;
-    const Rect column = stacked ? content_column(list, kTallColumn) : safe;
+    const bool wide = landscape(list);
+    const Rect column = wide ? safe.left_slice(kTitleGridWidth) : content_column(list, kTallColumn);
     list.scrim(theme.veil.faded(0.7f));
     const float block = title_block(list, column, "Start", "Choose who plays.");
 
@@ -128,13 +132,7 @@ void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const int soon = static_cast<int>(count) - 1;
     const ui::ItemMask enabled = ui::without(ui::kEveryItem, soon);
 
-    const int kColumns = static_cast<int>(count);
-    std::array<Rect, kModeCards.size()> items;
-    const Rect row{column.x, std::max(block + 40.0f, safe.y + 214.0f), column.w, kModeRowHeight};
-    for (std::size_t i = 0; i < count; ++i) {
-        const float top = block + 40.0f + (kModeStackHeight + theme.gap) * static_cast<float>(i);
-        items[i] = stacked ? Rect{column.x, top, column.w, kModeStackHeight} : row.column(static_cast<int>(i), kColumns, theme.gap);
-    }
+    const std::array<Rect, kTitleItems> items = card_grid(list, column, block, wide);
 
     const int chosen = navigate(app, std::span<const Rect>{items.data(), count}, in.move, in, enabled);
     if (in.pointer.tapped() && ui::hit(std::span<const Rect>{items.data(), count}, in.pointer.at) == soon) show_notice(app, kNotYet);
@@ -162,57 +160,92 @@ void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
 
 namespace {
 
-enum SetupItem : int { kShortMatch, kLongMatch, kPlay, kSetupItems };
+enum SetupItem : int { kStyle, kLength, kPlay, kSetupItems };
 
-constexpr float kSetupWidth = 560.0f;
-constexpr float kSetupGap = 18.0f;
-constexpr float kPickHeight = 104.0f;
+constexpr float kSetupWidth = 620.0f;
+constexpr float kSetupGap = 14.0f;
+constexpr float kChoiceHeight = 78.0f;
 constexpr float kPlayHeight = 60.0f;
-constexpr float kLabelHeight = 30.0f;
-constexpr std::array<std::string_view, 2> kLengths{"Best of 3", "Best of 5"};
-constexpr std::array<std::string_view, 2> kLengthCaptions{"First to 2 games", "First to 3 games"};
-constexpr std::array<ui::Hint, 2> kSetupHints{kMoveHint, kBackHint};
+constexpr std::array<settings::MatchStyle, 3> kStyleValues{settings::MatchStyle::Realtime, settings::MatchStyle::Turn, settings::MatchStyle::Hardcore};
+constexpr std::array<std::string_view, 3> kStyles{"Realtime", "Turn", "Hardcore"};
+constexpr std::array<std::string_view, 3> kStyleCaptions{"Press ahead and the stroke waits for the ball", "Time slows while you choose each stroke", "No pressing ahead: time every stroke"};
+constexpr std::string_view kTurnSoon = "Turn mode is not available yet";
+constexpr std::array<settings::BestOf, 3> kLengthValues{settings::BestOf::Three, settings::BestOf::Five, settings::BestOf::Infinite};
+constexpr std::array<std::string_view, 3> kLengths{"Best of 3", "Best of 5", "Infinite"};
+constexpr std::array<std::string_view, 3> kLengthCaptions{"First to 2 games", "First to 3 games", "Until you quit"};
+constexpr std::array<ui::Hint, 3> kSetupHints{{kMoveHint, {"← →", "Change"}, kBackHint}};
+
+template <typename T, std::size_t N>
+std::size_t index_in(const std::array<T, N>& values, T value) {
+    const auto found = std::find(values.begin(), values.end(), value);
+    return found == values.end() ? 0 : static_cast<std::size_t>(found - values.begin());
+}
+
+template <typename T, std::size_t N>
+void step_through(const std::array<T, N>& values, T& value, int step) {
+    value = values[(index_in(values, value) + static_cast<std::size_t>(static_cast<int>(N) + step)) % N];
+}
 
 }
 
-void enter_setup(App& app) { app.focus.set(kPlay); }
+void enter_setup(App& app) {
+    app.notice = {};
+    app.focus.set(kPlay);
+}
 
-// What is left to decide once the kind of match is chosen; more rows will join the length here.
+// What is left to decide once the kind of match is chosen: how it is played and how long it lasts.
 void run_setup(App& app, const ui::NavInput& in, ui::DrawList& list) {
     const ui::Theme& theme = list.theme();
     if (in.back) {
         pop(app);
         return;
     }
+    settings::Settings& settings = app.session.settings;
+    const std::size_t style = index_in(kStyleValues, settings.match_style);
+    const std::size_t length = index_in(kLengthValues, settings.best_of);
+    const std::array<ui::Choice, 2> choices{{{"Style", kStyles[style], kStyleCaptions[style]}, {"Length", kLengths[length], kLengthCaptions[length]}}};
+
     const Rect area = window_area(list);
     const float width = std::min(kSetupWidth, area.w);
-    const float height = 2.0f * theme.padding + 76.0f + kLabelHeight + kPickHeight + kSetupGap + kPlayHeight;
+    const float height = 2.0f * theme.padding + 76.0f + 2.0f * (kChoiceHeight + kSetupGap) + kPlayHeight;
     const Rect window{area.center().x - width * 0.5f, area.center().y - height * 0.5f, width, height};
 
     list.scrim(theme.veil.faded(0.8f));
     const Rect content = ui::draw(list, ui::Panel{"Match setup", app.setup_title}, window);
-    const Rect picks = Rect{content.x, content.y + kLabelHeight, content.w, kPickHeight};
-    const std::array<Rect, kSetupItems> items{picks.column(0, 2, theme.gap * 0.6f), picks.column(1, 2, theme.gap * 0.6f),
-                                              Rect{content.x, picks.bottom() + kSetupGap, content.w, kPlayHeight}};
+    std::array<Rect, kSetupItems> items;
+    for (int i = kStyle; i <= kLength; ++i) items[static_cast<std::size_t>(i)] = {content.x, content.y + (kChoiceHeight + kSetupGap) * static_cast<float>(i), content.w, kChoiceHeight};
+    items[kPlay] = {content.x, content.y + 2.0f * (kChoiceHeight + kSetupGap), content.w, kPlayHeight};
 
-    const int chosen = navigate(app, items, in.move, in);
-    settings::BestOf& length = app.session.settings.best_of;
-    if (chosen == kShortMatch || chosen == kLongMatch) {
-        length = chosen == kLongMatch ? settings::BestOf::Five : settings::BestOf::Three;
+    const int focus = app.focus.current();
+    int step = focus <= kLength ? in.horizontal() : 0;
+    const int tapped = in.pointer.tapped() ? ui::hit(items, in.pointer.at) : -1;
+    if (tapped >= 0 && tapped <= kLength) {
+        const ui::ChoiceButtons buttons = ui::choice_buttons(list, choices[static_cast<std::size_t>(tapped)], items[static_cast<std::size_t>(tapped)]);
+        if (buttons.previous.contains(in.pointer.at)) step = -1;
+        else if (buttons.next.contains(in.pointer.at)) step = 1;
+        if (step != 0) app.focus.set(tapped);
+    }
+    const int chosen = navigate(app, items, step != 0 ? ui::Dir::None : in.move, in);
+    const int row = tapped >= 0 ? tapped : focus;
+    if (chosen >= kStyle && chosen <= kLength && step == 0) step = 1;
+    if (step != 0) {
+        if (row == kStyle) step_through(kStyleValues, settings.match_style, step);
+        else step_through(kLengthValues, settings.best_of, step);
         app.settings_dirty = true;
     }
-    if (chosen == kPlay) {
+    if (chosen == kPlay && settings.match_style == settings::MatchStyle::Turn) show_notice(app, kTurnSoon);
+    else if (chosen == kPlay) {
         start_match(app, app.setup_lineup);
         return;
     }
 
-    list.text({content.x, list.baseline_in(content.y, ui::TextStyle::Label)}, ui::TextStyle::Label, "MATCH LENGTH", theme.muted);
-    for (std::size_t i = 0; i < kLengths.size(); ++i) {
-        const bool selected = (length == settings::BestOf::Five) == (i == 1);
-        ui::draw(list, ui::Pick{kLengths[i], kLengthCaptions[i], selected}, items[i], app.focus.emphasis(static_cast<int>(i)));
+    for (int i = kStyle; i <= kLength; ++i) {
+        const std::size_t at = static_cast<std::size_t>(i);
+        ui::draw(list, choices[at], items[at], app.focus.emphasis(i));
     }
     ui::draw(list, ui::Button{"Play", true}, items[kPlay], app.focus.emphasis(kPlay));
     if (hint_bar(list, kSetupHints, in.pointer, window.x) == kBackHint.key) pop(app);
+    draw_notice(app, list);
 }
 
 namespace {

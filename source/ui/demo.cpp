@@ -7,7 +7,7 @@
 #include "ui/navigator.hpp"
 #include "ui/widgets.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 namespace {
 
@@ -74,9 +74,8 @@ void demo_screen(DrawList& list, float time) {
     const Rect left = safe.left_slice(452.0f);
     const float overline = left.y + 34.0f;
     list.text({left.x, overline}, TextStyle::Label, "CLUBHOUSE", theme.accent);
-    const float title = list.paragraph({left.x, overline + 14.0f, left.w, 2.0f * type.line_height(TextStyle::Display)}, TextStyle::Display,
+    list.paragraph({left.x, overline + 14.0f, left.w, 2.0f * type.line_height(TextStyle::Display)}, TextStyle::Display,
                                        "The Tidy Tactical\nTable Tennis TV Club", theme.ink);
-    list.paragraph({left.x, overline + 22.0f + title, 460.0f, 60.0f}, TextStyle::Body, "Spin, placement and a little patience.", theme.muted);
 
     const Rect grid{left.x, 268.0f, left.w, 360.0f};
     const std::array<Card, 4> cards{{

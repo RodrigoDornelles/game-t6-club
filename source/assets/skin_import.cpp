@@ -15,7 +15,7 @@
 
 #include "assets/files.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
 

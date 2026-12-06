@@ -5,7 +5,7 @@
 
 #include "assets/mesh_data.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 using Vec = std::array<float, 3>;
 

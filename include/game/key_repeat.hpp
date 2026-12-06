@@ -1,6 +1,6 @@
 #pragma once
 
-namespace pingping::game {
+namespace T6::game {
 
 // A held key fires once when pressed, then again at a steady pace after a short wait.
 class KeyRepeat {

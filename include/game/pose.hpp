@@ -6,7 +6,7 @@
 #include "game/skeleton.hpp"
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 enum Limb : int { kLeft = 0, kRight = 1 };
 

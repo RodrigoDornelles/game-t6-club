@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-namespace pingping::game {
+namespace T6::game {
 
 namespace {
 
@@ -294,6 +294,16 @@ void Game::compose() {
         }
     }
     scene_.props.push_back({ModelId::Ball, Mat4::translation(rally_.ball().position), std::nullopt, -1});
+}
+
+std::optional<ScreenPoint> Game::project(const base::Vec3& world) const {
+    const Camera& camera = scene_.camera;
+    const base::Mat4 clip = base::Mat4::perspective(camera.fov_y, camera_.aspect(), camera.near_plane, camera.far_plane) * camera.view;
+    const float w = clip.m[3] * world.x + clip.m[7] * world.y + clip.m[11] * world.z + clip.m[15];
+    if (w <= 1e-4f) return std::nullopt;
+    const float x = (clip.m[0] * world.x + clip.m[4] * world.y + clip.m[8] * world.z + clip.m[12]) / w;
+    const float y = (clip.m[1] * world.x + clip.m[5] * world.y + clip.m[9] * world.z + clip.m[13]) / w;
+    return ScreenPoint{x * 0.5f + 0.5f, 0.5f - y * 0.5f};
 }
 
 }

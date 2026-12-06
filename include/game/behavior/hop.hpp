@@ -5,7 +5,7 @@
 
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // A small two-footed hop as a closed-form pelvis height (metres over the standing pelvis). On the floor the pelvis follows a cubic from
 // where it is to the take-off (legs straight, heels up: `kExtension` above standing, rising at the take-off speed), with a dip in the

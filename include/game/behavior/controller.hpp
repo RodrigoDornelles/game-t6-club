@@ -4,7 +4,7 @@
 
 #include "game/moves.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // What a player has pressed. A remote has only `action` and the arrows; a joystick adds `strong`, `light`, `block` and `jump` and a left
 // stick (-1..1, x to the right, z toward the net) that says where to stand. They never conflict, so both live in the same pad.

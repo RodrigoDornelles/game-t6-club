@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace pingping::base {
+namespace T6::base {
 
 struct Vec3 {
     float x{};

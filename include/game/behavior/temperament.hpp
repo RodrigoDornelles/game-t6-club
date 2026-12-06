@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace pingping::game {
+namespace T6::game {
 
 // What a player is like right now, each 0..1: how hard they go for the point, how close they stand to the table, how tired they are.
 struct Factors {

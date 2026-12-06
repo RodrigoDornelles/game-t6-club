@@ -6,7 +6,7 @@
 #include <numeric>
 #include <meshoptimizer.h>
 
-namespace pingping::assets {
+namespace T6::assets {
 
 namespace {
 

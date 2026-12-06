@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace pingping::ui {
+namespace T6::ui {
 
 // Every ui coordinate is a virtual pixel, y down. A landscape screen is at least 1280x720 of them, a portrait one at least 720x1280 and
 // a squarish one at least 960x960; DrawList scales the box to fit the real target and lets the virtual screen grow along the spare axis.

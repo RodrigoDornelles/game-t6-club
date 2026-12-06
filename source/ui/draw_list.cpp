@@ -6,7 +6,7 @@
 #include <array>
 #include <cmath>
 
-namespace pingping::ui {
+namespace T6::ui {
 
 namespace {
 

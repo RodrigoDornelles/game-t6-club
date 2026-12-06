@@ -4,7 +4,7 @@
 
 #include "base/pointer.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // One RetroPad. The sticks are -1..1 with x to the right and y up.
 struct PadState {

@@ -2,7 +2,7 @@
 
 #include "ui/draw_list.hpp"
 
-namespace pingping::ui {
+namespace T6::ui {
 
 // A main-menu composition that uses every widget and depends only on `time` (focus walks the items, tabs switch, a toast comes and
 // goes), so a frontend or an offline harness can show it with no input. Also a worked example of how a screen is written.

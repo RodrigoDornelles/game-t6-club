@@ -6,7 +6,7 @@
 
 #include "game/behavior/temperament.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 namespace {
 
@@ -320,7 +320,9 @@ float Rally::clumsiness(Side side, const Move& move) const {
 bool Rally::commit(Side side, Chord chord, float charge) {
     const std::size_t i = index_of(side);
     if (phase_ != Phase::Live || receiver_ != side || swing_[i].active || queued_[i]) return false;
-    plan_[i] = move_for(chord);
+    const std::size_t picked = move_for(chord);
+    if (strict_ && control_[i] == Control::Human && meeting_.time + clumsiness(side, kMoves[picked]) > kSwingTime * kMoves[picked].swing) return false;
+    plan_[i] = picked;
     charge_used_[i] = charge;
     charging_[i] = false;
     charge_[i] = 0.0f;

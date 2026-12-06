@@ -16,7 +16,7 @@
 #include "game/side.hpp"
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // One player's cosmetic body: where it stands, how it breathes and tires, and the stroke it plays for each incoming ball.
 // Nothing here feeds back into the rules, so it can differ between peers without anyone noticing.

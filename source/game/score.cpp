@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace pingping::game {
+namespace T6::game {
 
 namespace {
 
@@ -14,7 +14,8 @@ constexpr unsigned lead(unsigned a, unsigned b) { return a > b ? a - b : b - a; 
 
 }
 
-Score::Score(unsigned best_of, Side first_server) : best_of_{std::max(1u, best_of) | 1u}, first_server_{first_server} {}
+Score::Score(unsigned best_of, Side first_server)
+    : best_of_{std::max(1u, best_of) | 1u}, infinite_{best_of == kInfiniteMatch}, first_server_{first_server} {}
 
 Side Score::server() const {
     const unsigned total = points_[0] + points_[1];

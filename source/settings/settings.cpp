@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <charconv>
 
-namespace pingping::settings {
+namespace T6::settings {
 
 namespace {
 
@@ -48,11 +48,13 @@ constexpr Field volume_field(std::string_view key) {
             [](const Settings& s) { return std::to_string(static_cast<int>(s.volume[at])); }};
 }
 
-constexpr std::array<Field, 11> kFields{{
+constexpr std::array<Field, 13> kFields{{
     {"shadows", [](Settings& s, std::string_view v) { return assign(s.shadows, current_shadow_name(v)); }, [](const Settings& s) { return text_of(s.shadows); }},
     {"models", [](Settings& s, std::string_view v) { return assign(s.models, v); }, [](const Settings& s) { return text_of(s.models); }},
     {"textures", [](Settings& s, std::string_view v) { return assign(s.textures, v); }, [](const Settings& s) { return text_of(s.textures); }},
     {"bounce", [](Settings& s, std::string_view v) { return assign(s.bounce, v); }, [](const Settings& s) { return text_of(s.bounce); }},
+    {"stroke_names", [](Settings& s, std::string_view v) { return assign(s.stroke_names, v); }, [](const Settings& s) { return text_of(s.stroke_names); }},
+    {"match_style", [](Settings& s, std::string_view v) { return assign(s.match_style, v); }, [](const Settings& s) { return text_of(s.match_style); }},
     {"best_of", [](Settings& s, std::string_view v) { return assign(s.best_of, v); }, [](const Settings& s) { return text_of(s.best_of); }},
     {"language", [](Settings& s, std::string_view v) {
          if (!v.empty()) s.language = std::string{v};

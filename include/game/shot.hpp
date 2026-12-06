@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace pingping::game {
+namespace T6::game {
 
 // Topspin brushes up and forward: fast, dips, kicks forward off the table. Backspin cuts down: slow, floats, dies on the bounce.
 enum class Spin : std::uint8_t { Topspin, Backspin, Sidespin };

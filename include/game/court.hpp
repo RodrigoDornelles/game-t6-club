@@ -3,7 +3,7 @@
 #include "game/side.hpp"
 #include "base/math.hpp"
 
-namespace pingping::game {
+namespace T6::game {
 
 // ITTF regulation table, in meters. The table's long axis is Z, its center is the origin.
 struct Court {

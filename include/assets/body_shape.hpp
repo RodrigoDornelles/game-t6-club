@@ -4,7 +4,7 @@
 #include "assets/mesh_data.hpp"
 #include "game/skeleton.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 // Expects the mesh as import_character_glb leaves it: one unit tall, feet on y = 0, facing +Z.
 void shape_body(MeshData& mesh, const game::Proportions& proportions);

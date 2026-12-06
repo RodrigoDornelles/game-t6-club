@@ -2,7 +2,7 @@
 
 #include "assets/mesh_data.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 // Bakes ambient occlusion into the vertex colour (a grey multiplier, white where nothing shades the surface): armpits, under the chin, the
 // groin, under the bust and every fold come out darker, and a convex surface stays white. It reads the mesh as it is, at rest, and costs

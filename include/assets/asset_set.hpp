@@ -14,7 +14,7 @@
 #include "base/result.hpp"
 #include "settings/settings.hpp"
 
-namespace pingping::assets {
+namespace T6::assets {
 
 struct ShaderSources {
     std::string vertex;
