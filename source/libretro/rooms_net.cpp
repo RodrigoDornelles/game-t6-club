@@ -136,7 +136,13 @@ RoomsNet::RoomsNet(Environment environment, std::string core_name, std::string c
     const char* username = nullptr;
     if (environment_(RETRO_ENVIRONMENT_GET_USERNAME, &username) && username && *username) own_name_ = username;
     else own_name_ = "Player";
+    retro_log_callback logging{};
+    if (environment_(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logging)) log_ = logging.log;
     instance = this;
+}
+
+void RoomsNet::note(const std::string& text) const {
+    if (log_) log_(RETRO_LOG_INFO, "[t6club] net: %s\n", text.c_str());
 }
 
 RoomsNet::~RoomsNet() {
@@ -197,11 +203,24 @@ void RoomsNet::update(float dt) {
     if (room_.connecting) {
         connect_age_ += dt;
         if (connect_age_ >= kConnectTimeout) {
+            note("join: no answer after " + std::to_string(static_cast<int>(kConnectTimeout)) + " s, giving up");
             leave();
             failed_ = true;
         }
     }
     if (linked_ && poll_) poll_();
+    if (greet_guest_ && guest_confirmed_ && linked_ && room_.seats[1].present) {
+        greet_guest_ = false;
+        send_roster();
+        send_config();
+    }
+    if (room_.host && room_.seats[1].present && !guest_confirmed_ && !playing_) {
+        guest_unconfirmed_ += dt;
+        if (guest_unconfirmed_ >= kGuestConfirmTimeout) {
+            note("guest: said hello but the frontend never let them in, freeing the seat");
+            room_.seats[1] = {};
+        }
+    }
 
     clock_ += dt;
     if (linked_ && playing_) {
@@ -238,7 +257,9 @@ void RoomsNet::host(const app::RoomConfig& config, const game::Appearance& look,
     constexpr std::array<const char*, 5> kHandles{nullptr, "saopaulo", "nyc", "madrid", "singapore"};
     request.relay = relay < relays() ? kHandles[relay] : nullptr;
     request.max_players = 2;
-    if (!environment_(DOPO_ENVIRONMENT_NETPLAY_POST_LOBBY, &request)) return;
+    const bool posted = environment_(DOPO_ENVIRONMENT_NETPLAY_POST_LOBBY, &request);
+    note(std::string{"host: room posted "} + (posted ? "ok" : "refused") + ", relay " + (request.relay ? request.relay : "none"));
+    if (!posted) return;
     room_ = {};
     room_.open = true;
     room_.host = true;
@@ -247,7 +268,10 @@ void RoomsNet::host(const app::RoomConfig& config, const game::Appearance& look,
 }
 
 void RoomsNet::join(std::size_t room, const game::Appearance& look) {
-    if (room >= addresses_.size() || entries_[room].block != app::Block::Open) return;
+    if (room >= addresses_.size() || entries_[room].block != app::Block::Open) {
+        note("join: the room " + std::to_string(room) + " is gone or not open (" + std::to_string(addresses_.size()) + " known)");
+        return;
+    }
     failed_ = false;
     close();
     own_look_ = look;
@@ -256,7 +280,9 @@ void RoomsNet::join(std::size_t room, const game::Appearance& look) {
     request.host = address.host.c_str();
     request.port = static_cast<std::uint16_t>(address.port);
     request.mitm_session = address.session.c_str();
-    if (!environment_(DOPO_ENVIRONMENT_NETPLAY_CONNECT, &request)) return;
+    const bool asked = environment_(DOPO_ENVIRONMENT_NETPLAY_CONNECT, &request);
+    note("join: dialing " + address.host + ":" + std::to_string(address.port) + (address.session.empty() ? "" : " through relay session " + address.session) + (asked ? "" : ", refused by the frontend"));
+    if (!asked) return;
     room_ = {};
     room_.open = true;
     room_.connecting = true;
@@ -267,6 +293,8 @@ void RoomsNet::join(std::size_t room, const game::Appearance& look) {
 void RoomsNet::close() {
     const bool was_open = room_.open;
     room_ = {};
+    guest_confirmed_ = false;
+    greet_guest_ = false;
     playing_ = false;
     starting_ = false;
     linked_ = false;
@@ -382,6 +410,7 @@ void RoomsNet::on_start(std::uint16_t client, void (*send_fn)(int, const void*, 
     send_ = send_fn;
     poll_ = poll_fn;
     linked_ = true;
+    note("start: client " + std::to_string(client) + (room_.open ? (room_.host ? ", hosting" : room_.connecting ? ", joining" : ", room open") : ", no room"));
     if (stock_ && !room_.open) {
         room_ = {};
         room_.open = true;
@@ -402,6 +431,7 @@ void RoomsNet::on_start(std::uint16_t client, void (*send_fn)(int, const void*, 
 }
 
 void RoomsNet::on_stop() {
+    note(std::string{"stop: "} + (room_.open ? (room_.host ? "hosting" : room_.connecting ? "still connecting" : "joined") : "no room") + (playing_ ? ", in a match" : ""));
     linked_ = false;
     send_ = nullptr;
     poll_ = nullptr;
@@ -412,19 +442,31 @@ void RoomsNet::on_stop() {
         failed_ = failed_ || (room_.open && !was_playing);
         room_ = {};
     }
-    else if (room_.open) room_.seats[1] = {};
+    else if (room_.open) {
+        guest_confirmed_ = false;
+        room_.seats[1] = {};
+    }
 }
 
 bool RoomsNet::on_connected(std::uint16_t client) {
-    if (!room_.open || !room_.host || room_.seats[1].present) return false;
+    const bool taken = room_.seats[1].present && guest_id_ != client;
+    if (!room_.open || !room_.host || taken) {
+        note("connected: client " + std::to_string(client) + " refused (" + (!room_.open ? "no room" : !room_.host ? "not the host" : "seat taken") + ")");
+        return false;
+    }
+    note("connected: client " + std::to_string(client) + " accepted");
     guest_id_ = client;
+    guest_confirmed_ = true;
+    greet_guest_ = room_.seats[1].present;
     return true;
 }
 
 void RoomsNet::on_disconnected(std::uint16_t client) {
+    note("disconnected: client " + std::to_string(client));
     if (!room_.host || client != guest_id_) return;
     if (playing_) lost_ = true;
     playing_ = false;
+    guest_confirmed_ = false;
     room_.seats[1] = {};
 }
 
@@ -434,12 +476,13 @@ void RoomsNet::on_receive(const std::uint8_t* data, std::size_t size, std::uint1
     Reader in{data + 1, size - 1};
     switch (data[0]) {
         case kHello:
-            if (room_.host && in.has(1 + kNameBytes + kLookBytes) && in.u8() == kProtocol) {
+            note(std::string{"hello received, protocol "} + (in.has(1) ? std::to_string(data[1]) : "?") + ", ours " + std::to_string(kProtocol));
+            if (room_.host && in.has(1 + kNameBytes + kLookBytes) && in.u8() == kProtocol && !(room_.seats[1].present && guest_id_ != client)) {
                 guest_id_ = client;
+                guest_unconfirmed_ = 0.0f;
                 const app::Name name = in.text();
                 room_.seats[1] = {name, true, false, in.look()};
-                send_roster();
-                send_config();
+                greet_guest_ = true;
             }
             break;
         case kRoster:

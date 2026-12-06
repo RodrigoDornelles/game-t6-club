@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "libretro.h"
 #include "t6club/app/net.hpp"
 
 namespace T6::libretro {
@@ -71,6 +72,7 @@ private:
     };
 
     static constexpr float kConnectTimeout = 15.0f;
+    static constexpr float kGuestConfirmTimeout = 10.0f;
     static constexpr float kSilenceTimeout = 8.0f;
     static constexpr float kPingEvery = 0.5f;
 
@@ -83,6 +85,9 @@ private:
     Environment environment_;
     std::string core_name_;
     std::string core_version_;
+    void note(const std::string& text) const;
+
+    retro_log_printf_t log_ = nullptr;
     bool stock_ = false;
     bool greet_ = false;
     std::string own_name_;
@@ -95,6 +100,11 @@ private:
     app::RoomView room_;
     bool linked_ = false;
     std::uint16_t guest_id_ = 0;
+    // The frontend let the guest in (`connected`); a hello comes first or after it, depending on the frontend's pace.
+    bool guest_confirmed_ = false;
+    float guest_unconfirmed_ = 0.0f;
+    // The roster and the options wait for the frontend to let the guest in: anything sent before that is dropped.
+    bool greet_guest_ = false;
     void (*send_)(int, const void*, std::size_t, std::uint16_t) = nullptr;
     void (*poll_)() = nullptr;
     float connect_age_ = 0.0f;
