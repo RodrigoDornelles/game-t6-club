@@ -29,6 +29,15 @@ void run_match(App& app, const ui::NavInput& in, ui::DrawList& list);
 void enter_pause(App& app);
 void run_pause(App& app, const ui::NavInput& in, ui::DrawList& list);
 void run_finished(App& app, const ui::NavInput& in, ui::DrawList& list);
+// A message over a menu, for an answer to something that cannot be done yet.
+void show_notice(App& app, std::string_view text);
+void draw_notice(const App& app, ui::DrawList& list);
+
+void run_multiplayer(App& app, const ui::NavInput& in, ui::DrawList& list);
+void enter_browse(App& app);
+void run_browse(App& app, const ui::NavInput& in, ui::DrawList& list);
+void enter_room(App& app);
+void run_room(App& app, const ui::NavInput& in, ui::DrawList& list);
 
 // Arrows, hover and clicks over `items` (spatial navigation along `move`, hit-testing for the pointer): returns the enabled item activated
 // this frame, by OK on the focused one or a tap on it, or -1. Also eases the focus.

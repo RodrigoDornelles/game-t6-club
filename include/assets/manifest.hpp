@@ -42,7 +42,7 @@ struct Manifest {
     // Opens straight on a screen while developing; empty plays the normal flow. What it accepts belongs to whoever draws the screens.
     std::string debug;
     // A second human may sit down for 1P vs 2P; "disabled" hides that option from the menu.
-    bool player2 = true;
+    std::optional<bool> player2;
     // When set it wins over the frontend's resolution option.
     std::optional<Resolution> resolution;
     // When set it wins over the frontend's orientation option.

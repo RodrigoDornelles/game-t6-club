@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 
 #include "app/combos.hpp"
 #include "app/credits.hpp"
+#include "app/net.hpp"
 #include "i18n/languages.hpp"
 #include "game/camera_style.hpp"
 #include "game/game.hpp"
@@ -22,8 +24,8 @@
 
 namespace T6::app {
 
-enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Options, Language, Setup, Credits, Match, Pause, Finished };
-inline constexpr std::size_t kScreenCount = 11;
+enum class Screen : std::uint8_t { Title, LocalMatch, Customize, Combos, Options, Language, Setup, Credits, Match, Pause, Finished, Multiplayer, Browse, Room };
+inline constexpr std::size_t kScreenCount = 14;
 
 // One frame of everything the frontend is holding. `nav` is for the menus (its pointer included), `input` for the match and the camera;
 // `start` is on both because START opens the pause menu in a match and confirms in a menu.
@@ -42,6 +44,8 @@ struct Options {
     bool player2 = true;
     // No settings were saved yet: the game opens by asking the language.
     bool first_run = false;
+    // What the frontend offers for a match over the network.
+    Link link = Link::None;
 };
 
 // What was chosen so far; it outlives every match of the session.
@@ -183,6 +187,9 @@ struct App {
     const settings::Settings& settings() const { return session.settings; }
     // True once after the player changed a setting; reading it clears it.
     bool settings_changed() { return std::exchange(settings_dirty, false); }
+
+    // The network side of a match room, always there (it may offer nothing).
+    std::unique_ptr<Net> net;
 
     std::array<Cue, 8> cue_queue{};
     std::size_t cue_count = 0;

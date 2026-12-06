@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdlib>
 #include <initializer_list>
 #include <map>
 #include <optional>
@@ -14,11 +15,12 @@ namespace T6::assets {
 
 namespace {
 
-// from_chars, unlike strtof, ignores the locale a frontend may have set.
+// strtof, because the float overload of from_chars is missing from the wasm toolchain's standard library.
 std::optional<float> parse_float(std::string_view text) {
-    float value = 0.0f;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
+    const std::string copy{text};
+    char* end = nullptr;
+    const float value = std::strtof(copy.c_str(), &end);
+    if (copy.empty() || end != copy.c_str() + copy.size()) return std::nullopt;
     return value;
 }
 

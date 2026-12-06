@@ -509,3 +509,78 @@ msgstr "Sem apertar antes: acerte o tempo de cada jogada"
 
 msgid "Time slows while you choose each stroke"
 msgstr "Tempo desacelera enquanto você escolhe cada jogada"
+
+msgid "Matches over the network are made outside the game."
+msgstr "Partidas em rede são criadas fora do jogo."
+
+msgid "Host or join a match from the Netplay menu of RetroArch."
+msgstr "Crie ou entre numa partida pelo menu Netplay do RetroArch."
+
+msgid "Make a room or join one."
+msgstr "Crie uma sala ou entre em uma."
+
+msgid "Create room"
+msgstr "Criar sala"
+
+msgid "Find room"
+msgstr "Buscar sala"
+
+msgid "Find a room"
+msgstr "Buscar sala"
+
+msgid "Pick one to join."
+msgstr "Escolha uma para entrar."
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "Another version"
+msgstr "Outra versão"
+
+msgid "Another game"
+msgstr "Outro jogo"
+
+msgid "Full"
+msgstr "Cheia"
+
+msgid "Loading…"
+msgstr "Carregando…"
+
+msgid "Could not read the list"
+msgstr "Não foi possível ler a lista"
+
+msgid "No rooms yet"
+msgstr "Nenhuma sala ainda"
+
+msgid "Match room"
+msgstr "Sala da partida"
+
+msgid "You are the host."
+msgstr "Você é o anfitrião."
+
+msgid "The host decides the match."
+msgstr "O anfitrião decide a partida."
+
+msgid "Waiting for a player…"
+msgstr "Esperando um jogador…"
+
+msgid "Host"
+msgstr "Anfitrião"
+
+msgid "Ready"
+msgstr "Pronto"
+
+msgid "Not ready"
+msgstr "Não pronto"
+
+msgid "I am not ready"
+msgstr "Não estou pronto"
+
+msgid "I am ready"
+msgstr "Estou pronto"
+
+msgid "Play over the network"
+msgstr "Jogue pela rede"

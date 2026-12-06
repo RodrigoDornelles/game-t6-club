@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "app/screens.hpp"
+#include "app/demo_net.hpp"
 #include "assets/files.hpp"
 
 namespace T6::app {
@@ -33,10 +34,13 @@ constexpr std::array<ScreenSpec, kScreenCount> kScreens{{
     {nothing, run_match, false},
     {enter_pause, run_pause, true},
     {nothing, run_finished, false},
+    {nothing, run_multiplayer, false},
+    {enter_browse, run_browse, false},
+    {enter_room, run_room, false},
 }};
 
-constexpr std::array<std::string_view, 10> kDebugScreens{"title", "localmatch", "customize", "combos", "options", "language", "setup", "credits", "pause", "finished"};
-constexpr std::array<Screen, 10> kDebugTargets{Screen::Title, Screen::LocalMatch, Screen::Customize, Screen::Combos, Screen::Options, Screen::Language, Screen::Setup, Screen::Credits, Screen::Pause, Screen::Finished};
+constexpr std::array<std::string_view, 14> kDebugScreens{"title", "localmatch", "customize", "combos", "options", "language", "setup", "credits", "pause", "finished", "multiplayer", "browse", "room", "guest"};
+constexpr std::array<Screen, 14> kDebugTargets{Screen::Title, Screen::LocalMatch, Screen::Customize, Screen::Combos, Screen::Options, Screen::Language, Screen::Setup, Screen::Credits, Screen::Pause, Screen::Finished, Screen::Multiplayer, Screen::Browse, Screen::Room, Screen::Room};
 
 // The camera turns 1.6 rad/s at full stick (OrbitCamera keeps its rate private).
 constexpr float kDragTurn = base::kPi;
@@ -182,6 +186,15 @@ void open(App& app, std::string_view name) {
             go(app, Screen::Finished);
             break;
         }
+        case Screen::Room:
+            if (name == "guest") {
+                app.net->refresh();
+                app.net->join(0);
+            } else {
+                app.net->host({app.session.settings.match_style, app.session.settings.best_of});
+            }
+            push(app, which);
+            break;
         default: push(app, which); break;
     }
 }
@@ -190,6 +203,8 @@ void open(App& app, std::string_view name) {
 
 App::App(game::Game& game, Options options_, settings::Settings initial) : game{game}, options{std::move(options_)} {
     session.settings = initial;
+    const bool rooms_demo = options.debug == "multiplayer" || options.debug == "browse" || options.debug == "room" || options.debug == "guest";
+    net = std::make_unique<DemoNet>(rooms_demo ? Link::Rooms : options.link, rooms_demo);
     languages.load(options.directory);
     if (!languages.select(session.settings.language)) session.settings.language = std::string{i18n::kDefaultLanguage};
     book.build();
@@ -253,6 +268,7 @@ void frame(App& app, const Controls& controls, float dt, ui::DrawList& list) {
     const bool looking = steer_look(app, presses);
     app.look.shown = ui::approach(app.look.shown, app.look.on ? 1.0f : 0.0f, dt, list.theme().look_time);
     app.notice.age += dt;
+    app.net->update(dt);
 
     if (app.backdrop && app.game.finished()) show_backdrop(app);
     app.game.update(game_input(app, controls, screen_size), dt);

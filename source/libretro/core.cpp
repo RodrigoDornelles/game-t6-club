@@ -49,6 +49,7 @@ struct Runtime {
     Resolution resolution;
     // The content file named the resolution, so the frontend's option no longer applies.
     bool resolution_fixed = false;
+    bool player2_allowed = true;
     assets::Orientation orientation = assets::Orientation::Auto;
     bool orientation_fixed = false;
     std::unique_ptr<Renderer> renderer;
@@ -93,7 +94,7 @@ void log(retro_log_level level, const std::string& message) {
 }
 
 Resolution read_resolution() {
-    retro_variable variable{"t6club_resolution", nullptr};
+    retro_variable variable{"t6club-resolution", nullptr};
     unsigned width = 0;
     unsigned height = 0;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value &&
@@ -105,9 +106,26 @@ Resolution read_resolution() {
 }
 
 assets::Orientation read_orientation() {
-    retro_variable variable{"t6club_orientation", nullptr};
+    retro_variable variable{"t6club-orientation", nullptr};
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) return assets::parse_orientation(variable.value).value_or(assets::Orientation::Auto);
     return assets::Orientation::Auto;
+}
+
+std::string read_debug() {
+    retro_variable variable{"t6club-debug", nullptr};
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value && std::string_view{variable.value} != "off") return variable.value;
+    return {};
+}
+
+// The private call a frontend with rooms answers (see the ports' dopo); RetroArch does not know it, and its Netplay menu makes the matches.
+constexpr unsigned kRoomsProbe = RETRO_ENVIRONMENT_EXPERIMENTAL | 0x4701;
+
+app::Link read_link() { return environment(kRoomsProbe, nullptr) ? app::Link::None : app::Link::Stock; }
+
+bool read_player2() {
+    retro_variable variable{"t6club-player2", nullptr};
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) return std::string_view{variable.value} != "disabled";
+    return true;
 }
 
 float aspect_of(Resolution resolution) { return static_cast<float>(resolution.width) / static_cast<float>(resolution.height); }
@@ -528,11 +546,12 @@ void start_interface(const std::string& directory, const assets::Manifest& manif
     state.interface = std::move(*interface);
 
     const auto known = app::debug_screens();
-    if (!manifest.debug.empty() && std::find(known.begin(), known.end(), manifest.debug) == known.end()) {
-        log(RETRO_LOG_WARN, std::string{assets::kKeyPrefix} + "debug '" + manifest.debug + "' is not a screen, opening the title");
+    const std::string debug = manifest.debug.empty() ? read_debug() : manifest.debug;
+    if (!debug.empty() && std::find(known.begin(), known.end(), debug) == known.end()) {
+        log(RETRO_LOG_WARN, std::string{assets::kKeyPrefix} + "debug '" + debug + "' is not a screen, opening the title");
     }
     const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
-    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, manifest.debug, manifest.player2, first_run}, state.settings);
+    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, manifest.player2.value_or(true) && read_player2(), first_run, read_link()}, state.settings);
 }
 
 }
@@ -542,9 +561,16 @@ extern "C" {
 RETRO_API void retro_set_environment(retro_environment_t callback) {
     environment = callback;
 
+    static const std::string debug_values = [] {
+        std::string text = "Debug screen; off";
+        for (const std::string_view name : app::debug_screens()) text += "|" + std::string{name};
+        return text;
+    }();
     static const retro_variable variables[] = {
-        {"t6club_resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
-        {"t6club_orientation", "Orientation; auto|portrait|landscape"},
+        {"t6club-resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
+        {"t6club-orientation", "Orientation; auto|portrait|landscape|flip|portrait-flip|landscape-flip"},
+        {"t6club-player2", "Local 1P vs 2P; enabled|disabled"},
+        {"t6club-debug", debug_values.c_str()},
         {nullptr, nullptr},
     };
     callback(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(variables));
@@ -627,6 +653,7 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     runtime = std::make_unique<Runtime>(game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), resolution,
                                         std::array<game::Proportions, 2>{parsed->roster.home.shape, parsed->roster.away.shape});
     runtime->resolution_fixed = parsed->resolution.has_value();
+    runtime->player2_allowed = parsed->player2.value_or(true);
     runtime->orientation_fixed = parsed->orientation.has_value();
     runtime->orientation = parsed->orientation ? *parsed->orientation : read_orientation();
     runtime->settings = initial;
@@ -650,6 +677,7 @@ RETRO_API void retro_run() {
 
     bool options_changed = false;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
+        if (runtime->flow) runtime->flow->options.player2 = runtime->player2_allowed && read_player2();
         const Resolution wanted = runtime->resolution_fixed ? runtime->resolution : read_resolution();
         const assets::Orientation orientation = runtime->orientation_fixed ? runtime->orientation : read_orientation();
         if (wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height || orientation != runtime->orientation) {

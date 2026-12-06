@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "app/layout.hpp"
+#include "app/match_rules.hpp"
 #include "app/screens.hpp"
 #include "i18n/catalog.hpp"
 
@@ -39,13 +40,13 @@ struct ModeCard {
     bool needs_player2;
 };
 
-// Multiplayer is shown last and greyed so the club looks like what it will be, but nothing starts it yet. 1P vs 2P may be switched off by
-// the content file, so it does not come first.
+// Multiplayer is shown last, greyed while the frontend offers no way to a match over the network. 1P vs 2P may be switched off by the
+// content file, so it does not come first.
 constexpr std::array<ModeCard, 4> kModeCards{{
     {{"1P vs CPU", "You against the club", "01"}, game::Lineup::one_vs_cpu(), false},
     {{"CPU vs CPU", "Every NPC has a personality", "02"}, game::Lineup::cpu_vs_cpu(), false},
     {{"1P vs 2P", "Two players, one screen", "03"}, game::Lineup::one_vs_two(), true},
-    {{"Multiplayer", "Coming soon", "04", true}, game::Lineup::cpu_vs_cpu(), false},
+    {{"Multiplayer", "Play over the network", "04"}, game::Lineup::cpu_vs_cpu(), false},
 }};
 
 constexpr float kTitleGridWidth = 520.0f;
@@ -68,12 +69,12 @@ float title_block(ui::DrawList& list, Rect area, std::string_view title, std::st
     return top + list.paragraph({area.x, top, std::min(area.w, 560.0f), 60.0f}, ui::TextStyle::Body, subtitle, theme.muted);
 }
 
+}
+
 void show_notice(App& app, std::string_view text) { app.notice = {text, 0.0f}; }
 
 void draw_notice(const App& app, ui::DrawList& list) {
     if (app.notice.age < kNoticeLife) ui::draw(list, ui::Toast{app.notice.text, app.notice.age, kNoticeLife});
-}
-
 }
 
 void enter_title(App& app) {
@@ -130,12 +131,17 @@ void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
         if (!mode.needs_player2 || app.options.player2) offered[count++] = &mode;
     }
     const int soon = static_cast<int>(count) - 1;
-    const ui::ItemMask enabled = ui::without(ui::kEveryItem, soon);
+    const bool online = app.net->link() != Link::None;
+    const ui::ItemMask enabled = online ? ui::kEveryItem : ui::without(ui::kEveryItem, soon);
 
     const std::array<Rect, kTitleItems> items = card_grid(list, column, block, wide);
 
     const int chosen = navigate(app, std::span<const Rect>{items.data(), count}, in.move, in, enabled);
-    if (in.pointer.tapped() && ui::hit(std::span<const Rect>{items.data(), count}, in.pointer.at) == soon) show_notice(app, kNotYet);
+    if (!online && in.pointer.tapped() && ui::hit(std::span<const Rect>{items.data(), count}, in.pointer.at) == soon) show_notice(app, kNotYet);
+    if (online && chosen == soon) {
+        push(app, Screen::Multiplayer);
+        return;
+    }
     if (chosen >= 0 && chosen < soon) {
         const ModeCard& mode = *offered[static_cast<std::size_t>(chosen)];
         app.setup_lineup = mode.lineup;
@@ -152,6 +158,8 @@ void run_local_match(App& app, const ui::NavInput& in, ui::DrawList& list) {
         ui::Card card = offered[i]->card;
         const std::array<std::string_view, 4> tags{"01", "02", "03", "04"};
         card.tag = tags[i];
+        if (!online && static_cast<int>(i) == soon) card.subtitle = "Coming soon";
+        card.disabled = !online && static_cast<int>(i) == soon;
         ui::draw(list, card, items[i], app.focus.emphasis(static_cast<int>(i)));
     }
     if (hint_bar(list, kMenuHints, in.pointer, column.x) == kBackHint.key) pop(app);
@@ -166,25 +174,7 @@ constexpr float kSetupWidth = 620.0f;
 constexpr float kSetupGap = 14.0f;
 constexpr float kChoiceHeight = 78.0f;
 constexpr float kPlayHeight = 60.0f;
-constexpr std::array<settings::MatchStyle, 3> kStyleValues{settings::MatchStyle::Realtime, settings::MatchStyle::Turn, settings::MatchStyle::Hardcore};
-constexpr std::array<std::string_view, 3> kStyles{"Realtime", "Turn", "Hardcore"};
-constexpr std::array<std::string_view, 3> kStyleCaptions{"Press ahead and the stroke waits for the ball", "Time slows while you choose each stroke", "No pressing ahead: time every stroke"};
-constexpr std::string_view kTurnSoon = "Turn mode is not available yet";
-constexpr std::array<settings::BestOf, 3> kLengthValues{settings::BestOf::Three, settings::BestOf::Five, settings::BestOf::Infinite};
-constexpr std::array<std::string_view, 3> kLengths{"Best of 3", "Best of 5", "Infinite"};
-constexpr std::array<std::string_view, 3> kLengthCaptions{"First to 2 games", "First to 3 games", "Until you quit"};
 constexpr std::array<ui::Hint, 3> kSetupHints{{kMoveHint, {"← →", "Change"}, kBackHint}};
-
-template <typename T, std::size_t N>
-std::size_t index_in(const std::array<T, N>& values, T value) {
-    const auto found = std::find(values.begin(), values.end(), value);
-    return found == values.end() ? 0 : static_cast<std::size_t>(found - values.begin());
-}
-
-template <typename T, std::size_t N>
-void step_through(const std::array<T, N>& values, T& value, int step) {
-    value = values[(index_in(values, value) + static_cast<std::size_t>(static_cast<int>(N) + step)) % N];
-}
 
 }
 

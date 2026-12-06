@@ -509,3 +509,78 @@ msgstr ""
 
 msgid "Time slows while you choose each stroke"
 msgstr ""
+
+msgid "Matches over the network are made outside the game."
+msgstr ""
+
+msgid "Host or join a match from the Netplay menu of RetroArch."
+msgstr ""
+
+msgid "Make a room or join one."
+msgstr ""
+
+msgid "Create room"
+msgstr ""
+
+msgid "Find room"
+msgstr ""
+
+msgid "Find a room"
+msgstr ""
+
+msgid "Pick one to join."
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Another version"
+msgstr ""
+
+msgid "Another game"
+msgstr ""
+
+msgid "Full"
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "Could not read the list"
+msgstr ""
+
+msgid "No rooms yet"
+msgstr ""
+
+msgid "Match room"
+msgstr ""
+
+msgid "You are the host."
+msgstr ""
+
+msgid "The host decides the match."
+msgstr ""
+
+msgid "Waiting for a player…"
+msgstr ""
+
+msgid "Host"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "Not ready"
+msgstr ""
+
+msgid "I am not ready"
+msgstr ""
+
+msgid "I am ready"
+msgstr ""
+
+msgid "Play over the network"
+msgstr ""

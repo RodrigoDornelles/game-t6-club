@@ -91,6 +91,8 @@ struct Choice {
     std::string_view label;
     std::string_view value;
     std::string_view description;
+    // False for a guest who may only read it: no round buttons, the value alone.
+    bool editable = true;
 };
 // The two round buttons that step a Choice, for hit-testing a pointer.
 struct ChoiceButtons {

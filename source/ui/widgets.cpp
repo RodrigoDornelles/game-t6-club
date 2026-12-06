@@ -348,9 +348,14 @@ void draw(DrawList& list, const Choice& choice, Rect area, float focus) {
     const ChoiceButtons buttons = choice_buttons(list, choice, area);
     list.label(heading, TextStyle::Body, choice.label, theme.ink);
     const Rect value{buttons.previous.right() + kStepGap, heading.y, kStepValue, heading.h};
-    list.label(value, TextStyle::Strong, choice.value, mix(theme.ink, theme.accent, focus), Align::Center);
+    if (!choice.editable) {
+        list.label(heading, TextStyle::Strong, choice.value, theme.ink, Align::Right);
+    } else {
+        list.label(value, TextStyle::Strong, choice.value, mix(theme.ink, theme.accent, focus), Align::Center);
+    }
     const std::array<std::pair<Rect, std::string_view>, 2> sides{{{buttons.previous, "‹"}, {buttons.next, "›"}}};
-    for (const auto& [box, glyph] : sides) {
+    for (const auto& [box, glyph] : choice.editable ? sides : std::array<std::pair<Rect, std::string_view>, 2>{}) {
+        if (glyph.empty()) continue;
         list.rect(box, theme.card, box.h * 0.5f);
         list.outline(box, mix(theme.track, theme.accent, focus), 1.5f, box.h * 0.5f);
         list.label(box, TextStyle::Strong, glyph, theme.accent, Align::Center);
