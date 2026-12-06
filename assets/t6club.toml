@@ -1,7 +1,8 @@
 [core.options]
-# t6club-player2=true   (false hides 1P vs 2P whatever the frontend option says; "disabled" there hides it too)
-# t6club-resolution="1280x720"
-# t6club-orientation="auto"
+# Defaults of the frontend's core options of the same name; what the player picks there wins.
+t6club-player2=true
+t6club-resolution="1280x720"
+t6club-orientation="auto"
 # t6club-debug="title"
 
 [[person]]

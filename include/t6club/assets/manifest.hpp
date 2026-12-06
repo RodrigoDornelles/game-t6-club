@@ -41,11 +41,10 @@ struct Manifest {
     std::array<std::string, 2> names;
     // Opens straight on a screen while developing; empty plays the normal flow. What it accepts belongs to whoever draws the screens.
     std::string debug;
+    // Defaults for the frontend's core options of the same name: a value chosen in the frontend wins.
     // A second human may sit down for 1P vs 2P; "disabled" hides that option from the menu.
     std::optional<bool> player2;
-    // When set it wins over the frontend's resolution option.
     std::optional<Resolution> resolution;
-    // When set it wins over the frontend's orientation option.
     std::optional<Orientation> orientation;
     SoundLimits sound;
     // One line per key that starts with kKeyPrefix and is not known (a typo), for the caller to log.

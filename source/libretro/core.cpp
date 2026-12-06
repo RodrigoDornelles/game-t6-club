@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <vector>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -48,11 +49,7 @@ struct Runtime {
     game::Game session;
     assets::AssetSet content;
     Resolution resolution;
-    // The content file named the resolution, so the frontend's option no longer applies.
-    bool resolution_fixed = false;
-    bool player2_allowed = true;
     assets::Orientation orientation = assets::Orientation::Auto;
-    bool orientation_fixed = false;
     std::unique_ptr<Renderer> renderer;
     std::array<game::Proportions, 2> shown;
     std::array<bool, 2> polished{true, true};
@@ -128,6 +125,54 @@ bool read_player2() {
     retro_variable variable{"t6club-player2", nullptr};
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) return std::string_view{variable.value} != "disabled";
     return true;
+}
+
+std::string option_line(const char* label, std::vector<std::string> values, const std::string& preferred) {
+    if (!preferred.empty()) {
+        values.erase(std::remove(values.begin(), values.end(), preferred), values.end());
+        values.insert(values.begin(), preferred);
+    }
+    std::string text = std::string{label} + "; ";
+    for (std::size_t i = 0; i < values.size(); ++i) text += (i ? "|" : "") + values[i];
+    return text;
+}
+
+constexpr std::array<std::string_view, 6> kOrientationNames{"auto", "portrait", "landscape", "flip", "portrait-flip", "landscape-flip"};
+
+// The first value of an option is the one the frontend starts with, so the content file's [core.options] become the defaults: a value the
+// player picked in the frontend still wins. Called again once the content file is read, with what it asked for.
+void declare_options(const assets::Manifest* manifest) {
+    std::string resolution;
+    std::string orientation;
+    std::string player2;
+    std::string debug;
+    if (manifest) {
+        if (manifest->resolution) resolution = std::to_string(manifest->resolution->width) + "x" + std::to_string(manifest->resolution->height);
+        if (manifest->orientation) {
+            for (const std::string_view name : kOrientationNames) {
+                if (assets::parse_orientation(name) == manifest->orientation) orientation = name;
+            }
+        }
+        if (manifest->player2) player2 = *manifest->player2 ? "enabled" : "disabled";
+        debug = manifest->debug;
+    }
+    std::vector<std::string> screens{"off"};
+    for (const std::string_view name : app::debug_screens()) screens.emplace_back(name);
+    std::vector<std::string> orientations;
+    for (const std::string_view name : kOrientationNames) orientations.emplace_back(name);
+
+    static std::array<std::string, 4> lines;
+    lines[0] = option_line("Internal resolution", {"1280x720", "1920x1080", "960x540", "640x360", "720x1280", "1080x1920", "800x800"}, resolution);
+    lines[1] = option_line("Orientation", orientations, orientation);
+    lines[2] = option_line("Local 1P vs 2P", {"enabled", "disabled"}, player2);
+    lines[3] = option_line("Debug screen", screens, debug);
+    static std::array<retro_variable, 5> variables;
+    variables = {{{"t6club-resolution", lines[0].c_str()},
+                  {"t6club-orientation", lines[1].c_str()},
+                  {"t6club-player2", lines[2].c_str()},
+                  {"t6club-debug", lines[3].c_str()},
+                  {nullptr, nullptr}}};
+    environment(RETRO_ENVIRONMENT_SET_VARIABLES, variables.data());
 }
 
 float aspect_of(Resolution resolution) { return static_cast<float>(resolution.width) / static_cast<float>(resolution.height); }
@@ -535,7 +580,7 @@ void apply_settings() {
     save_settings(state.settings_path, state.settings);
 }
 
-void start_interface(const std::string& directory, const assets::Manifest& manifest) {
+void start_interface(const std::string& directory) {
     Runtime& state = *runtime;
     auto interface = render::load_ui_assets(directory);
     if (!interface) {
@@ -549,13 +594,13 @@ void start_interface(const std::string& directory, const assets::Manifest& manif
     state.interface = std::move(*interface);
 
     const auto known = app::debug_screens();
-    const std::string debug = manifest.debug.empty() ? read_debug() : manifest.debug;
+    const std::string debug = read_debug();
     if (!debug.empty() && std::find(known.begin(), known.end(), debug) == known.end()) {
         log(RETRO_LOG_WARN, std::string{assets::kKeyPrefix} + "debug '" + debug + "' is not a screen, opening the title");
     }
     const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
     const app::Link link = read_link();
-    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, manifest.player2.value_or(true) && read_player2(), first_run, link}, state.settings);
+    state.flow = std::make_unique<app::App>(state.session, app::Options{directory, debug, read_player2(), first_run, link}, state.settings);
     if (link == app::Link::Rooms && debug.empty()) state.flow->net = std::make_unique<libretro::RoomsNet>(environment, kCoreName, kCoreVersion);
 }
 
@@ -566,19 +611,7 @@ extern "C" {
 RETRO_API void retro_set_environment(retro_environment_t callback) {
     environment = callback;
 
-    static const std::string debug_values = [] {
-        std::string text = "Debug screen; off";
-        for (const std::string_view name : app::debug_screens()) text += "|" + std::string{name};
-        return text;
-    }();
-    static const retro_variable variables[] = {
-        {"t6club-resolution", "Internal resolution; 1280x720|1920x1080|960x540|640x360|720x1280|1080x1920|800x800"},
-        {"t6club-orientation", "Orientation; auto|portrait|landscape|flip|portrait-flip|landscape-flip"},
-        {"t6club-player2", "Local 1P vs 2P; enabled|disabled"},
-        {"t6club-debug", debug_values.c_str()},
-        {nullptr, nullptr},
-    };
-    callback(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(variables));
+    declare_options(nullptr);
     libretro::RoomsNet::register_packets(callback);
 
     retro_log_callback logging{};
@@ -655,13 +688,11 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
                             " vertices / " + std::to_string(character.indices.size() / 3) + " triangles");
 
     for (const std::string& warning : parsed->warnings) log(RETRO_LOG_WARN, warning);
-    const Resolution resolution = parsed->resolution ? Resolution{parsed->resolution->width, parsed->resolution->height} : read_resolution();
+    declare_options(&*parsed);
+    const Resolution resolution = read_resolution();
     runtime = std::make_unique<Runtime>(game::Game{match, loaded_assets->skeleton}, std::move(*loaded_assets), resolution,
                                         std::array<game::Proportions, 2>{parsed->roster.home.shape, parsed->roster.away.shape});
-    runtime->resolution_fixed = parsed->resolution.has_value();
-    runtime->player2_allowed = parsed->player2.value_or(true);
-    runtime->orientation_fixed = parsed->orientation.has_value();
-    runtime->orientation = parsed->orientation ? *parsed->orientation : read_orientation();
+    runtime->orientation = read_orientation();
     runtime->settings = initial;
     runtime->sound = std::make_unique<audio::Mixer>(kSampleRate);
     for (audio::Stepper& stepper : runtime->steppers) stepper.set_limits(parsed->sound.squeak_min, parsed->sound.squeak_full);
@@ -671,7 +702,7 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     runtime->session.set_aspect(aspect_of(layout_of(resolution, turn_now())));
     mouse_seen = false;
     pointer_seen = false;
-    start_interface(directory, *parsed);
+    start_interface(directory);
     return true;
 }
 
@@ -683,9 +714,9 @@ RETRO_API void retro_run() {
 
     bool options_changed = false;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_changed) && options_changed) {
-        if (runtime->flow) runtime->flow->options.player2 = runtime->player2_allowed && read_player2();
-        const Resolution wanted = runtime->resolution_fixed ? runtime->resolution : read_resolution();
-        const assets::Orientation orientation = runtime->orientation_fixed ? runtime->orientation : read_orientation();
+        if (runtime->flow) runtime->flow->options.player2 = read_player2();
+        const Resolution wanted = read_resolution();
+        const assets::Orientation orientation = read_orientation();
         if (wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height || orientation != runtime->orientation) {
             const bool resized = wanted.width != runtime->resolution.width || wanted.height != runtime->resolution.height;
             runtime->resolution = wanted;
