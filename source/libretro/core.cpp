@@ -112,12 +112,6 @@ assets::Orientation read_orientation() {
     return assets::Orientation::Auto;
 }
 
-std::string read_debug() {
-    retro_variable variable{"t6club-debug", nullptr};
-    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value && std::string_view{variable.value} != "off") return variable.value;
-    return {};
-}
-
 // A frontend with rooms (dopo) answers the lobby call and the game makes the matches itself; RetroArch does not, and its Netplay menu does.
 app::Link read_link() { return libretro::RoomsNet::offered(environment) ? app::Link::Rooms : app::Link::Stock; }
 
@@ -133,8 +127,9 @@ bool read_multiplayer() { return read_switch("t6club-multiplayer"); }
 
 std::string option_line(const char* label, std::vector<std::string> values, const std::string& preferred) {
     if (!preferred.empty()) {
-        values.erase(std::remove(values.begin(), values.end(), preferred), values.end());
-        values.insert(values.begin(), preferred);
+        const auto found = std::find(values.begin(), values.end(), preferred);
+        if (found != values.end()) std::rotate(values.begin(), found, values.end());
+        else values.insert(values.begin(), preferred);
     }
     std::string text = std::string{label} + "; ";
     for (std::size_t i = 0; i < values.size(); ++i) text += (i ? "|" : "") + values[i];
@@ -143,14 +138,15 @@ std::string option_line(const char* label, std::vector<std::string> values, cons
 
 constexpr std::array<std::string_view, 6> kOrientationNames{"auto", "portrait", "landscape", "flip", "portrait-flip", "landscape-flip"};
 
-// The first value of an option is the one the frontend starts with, so the content file's [core.options] become the defaults: a value the
-// player picked in the frontend still wins. Called again once the content file is read, with what it asked for.
+// The first value of an option is the one the frontend starts with, and it takes only values from the list, so the content file's
+// [core.options] become the defaults this way: a value the list has comes to the front with the ones before it going to the end (the order
+// goes on in a circle), one it has not is added in front. A value the player picked in the frontend still wins. Called again once the
+// content file is read, with what it asked for.
 void declare_options(const assets::Manifest* manifest) {
     std::string resolution;
     std::string orientation;
     std::string player2;
     std::string multiplayer;
-    std::string debug;
     if (manifest) {
         if (manifest->resolution) resolution = std::to_string(manifest->resolution->width) + "x" + std::to_string(manifest->resolution->height);
         if (manifest->orientation) {
@@ -160,25 +156,20 @@ void declare_options(const assets::Manifest* manifest) {
         }
         if (manifest->player2) player2 = *manifest->player2 ? "enabled" : "disabled";
         if (manifest->multiplayer) multiplayer = *manifest->multiplayer ? "enabled" : "disabled";
-        debug = manifest->debug;
     }
-    std::vector<std::string> screens{"off"};
-    for (const std::string_view name : app::debug_screens()) screens.emplace_back(name);
     std::vector<std::string> orientations;
     for (const std::string_view name : kOrientationNames) orientations.emplace_back(name);
 
-    static std::array<std::string, 5> lines;
+    static std::array<std::string, 4> lines;
     lines[0] = option_line("Internal resolution", {"1280x720", "1920x1080", "960x540", "640x360", "720x1280", "1080x1920", "800x800"}, resolution);
     lines[1] = option_line("Orientation", orientations, orientation);
     lines[2] = option_line("Local 1P vs 2P", {"enabled", "disabled"}, player2);
-    lines[3] = option_line("Debug screen", screens, debug);
-    lines[4] = option_line("Multiplayer", {"enabled", "disabled"}, multiplayer);
-    static std::array<retro_variable, 6> variables;
+    lines[3] = option_line("Multiplayer", {"enabled", "disabled"}, multiplayer);
+    static std::array<retro_variable, 5> variables;
     variables = {{{"t6club-resolution", lines[0].c_str()},
                   {"t6club-orientation", lines[1].c_str()},
                   {"t6club-player2", lines[2].c_str()},
-                  {"t6club-debug", lines[3].c_str()},
-                  {"t6club-multiplayer", lines[4].c_str()},
+                  {"t6club-multiplayer", lines[3].c_str()},
                   {nullptr, nullptr}}};
     environment(RETRO_ENVIRONMENT_SET_VARIABLES, variables.data());
 }
@@ -588,7 +579,7 @@ void apply_settings() {
     save_settings(state.settings_path, state.settings);
 }
 
-void start_interface(const std::string& directory) {
+void start_interface(const std::string& directory, const std::string& debug) {
     Runtime& state = *runtime;
     auto interface = render::load_ui_assets(directory);
     if (!interface) {
@@ -602,9 +593,8 @@ void start_interface(const std::string& directory) {
     state.interface = std::move(*interface);
 
     const auto known = app::debug_screens();
-    const std::string debug = read_debug();
     if (!debug.empty() && std::find(known.begin(), known.end(), debug) == known.end()) {
-        log(RETRO_LOG_WARN, std::string{assets::kKeyPrefix} + "debug '" + debug + "' is not a screen, opening the title");
+        log(RETRO_LOG_WARN, "[debug] entrypoint '" + debug + "' is not a screen, opening the title");
     }
     const bool first_run = !state.settings_path.empty() && !assets::read_file(state.settings_path);
     const app::Link link = read_link();
@@ -710,7 +700,7 @@ RETRO_API bool retro_load_game(const retro_game_info* content) {
     runtime->session.set_aspect(aspect_of(layout_of(resolution, turn_now())));
     mouse_seen = false;
     pointer_seen = false;
-    start_interface(directory);
+    start_interface(directory, parsed->debug);
     return true;
 }
 

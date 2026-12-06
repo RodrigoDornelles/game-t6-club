@@ -39,7 +39,7 @@ struct Manifest {
     game::Roster roster;
     // The names of the two people, as written in the content file; nothing shows them yet.
     std::array<std::string, 2> names;
-    // Opens straight on a screen while developing; empty plays the normal flow. What it accepts belongs to whoever draws the screens.
+    // [debug] entrypoint: opens straight on a screen while developing; empty plays the normal flow. What it accepts belongs to whoever draws the screens.
     std::string debug;
     // Defaults for the frontend's core options of the same name: a value chosen in the frontend wins.
     // A second human may sit down for 1P vs 2P, and a match over the network may be made; "disabled" greys their cards.

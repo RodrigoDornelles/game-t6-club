@@ -48,11 +48,7 @@ struct Setting {
     bool (*apply)(Manifest&, std::string_view value);
 };
 
-constexpr std::array<Setting, 5> kSettings{{
-    {"debug", "a screen name", [](Manifest& manifest, std::string_view value) {
-         manifest.debug = std::string{value};
-         return true;
-     }},
+constexpr std::array<Setting, 4> kSettings{{
     {"player2", "true or false", [](Manifest& manifest, std::string_view value) {
          if (value != "true" && value != "false" && value != "enabled" && value != "disabled") return false;
          manifest.player2 = value == "true" || value == "enabled";
@@ -118,6 +114,12 @@ base::Result<void> apply_option(Manifest& manifest, const TomlEntry& entry) {
     }
     if (!known->apply(manifest, entry.value)) return base::fail(invalid_value(entry) + ", expected " + std::string{known->expects});
     return {};
+}
+
+// [debug] entrypoint="title": opens straight on a screen while developing.
+void apply_debug(Manifest& manifest, const TomlEntry& entry) {
+    if (entry.key == "entrypoint") manifest.debug = entry.value;
+    else manifest.warnings.push_back(unknown_key(entry));
 }
 
 base::Result<void> apply_person(Manifest& manifest, std::size_t index, const TomlEntry& entry) {
@@ -206,6 +208,7 @@ base::Result<Manifest> parse_manifest(std::string_view text) {
     for (const TomlEntry& entry : entries) {
         base::Result<void> applied;
         if (entry.table == "core.options") applied = apply_option(manifest, entry);
+        else if (entry.table == "debug") apply_debug(manifest, entry);
         else if (const auto index = person_index(entry)) applied = apply_person(manifest, *index, entry);
         else if (entry.table == "limits.female" || entry.table == "limits.male") applied = apply_limit(manifest, ends, entry);
         else if (entry.table == "limits.sfx") applied = apply_sound_limit(manifest, entry);

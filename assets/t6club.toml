@@ -4,7 +4,9 @@ t6club-player2=true
 t6club-multiplayer=true
 t6club-resolution="1280x720"
 t6club-orientation="auto"
-# t6club-debug="title"
+
+# [debug]
+# entrypoint="title"
 
 [[person]]
 name="May"
